@@ -1,0 +1,5 @@
+RewriteEngine On
+# Los archivos anteriores de /uploads pasan siempre por index.php (con sesión: redirección a la ruta protegida; sin sesión: 404).
+RewriteRule ^uploads/ index.php [QSA,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]

@@ -1,0 +1,8 @@
+# Datos de cada instalación: bancos, arquivos anexos privados, travas das tarefas
+data/*.sqlite
+data/*.sqlite-*
+data/privado/
+data/bloqueos/
+data/logias/
+public/uploads/*
+!public/uploads/.gitkeep
