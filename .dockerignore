@@ -1,0 +1,9 @@
+.git
+.github
+data/privado
+data/bloqueos
+data/logias
+data/*.sqlite-*
+tests
+docs
+*.md

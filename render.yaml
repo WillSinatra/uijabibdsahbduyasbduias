@@ -1,0 +1,10 @@
+# Publicação no Render (plano gratuito): Dashboard → New → Blueprint → escolher este repositório.
+# O banco de demonstração (data/acacia.sqlite) vai junto na imagem. No plano gratuito o disco não é permanente:
+# a cada novo deploy ou reinício a demonstração volta ao estado do repositório.
+services:
+  - type: web
+    name: sistema-triangular
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /login

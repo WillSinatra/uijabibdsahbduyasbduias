@@ -34,6 +34,15 @@ Se você não rodar o instalador, a instalação com demo é feita sozinha na pr
 ### Atualizar um banco que estava em espanhol
 A partir do esquema v30 o sistema está em português do Brasil. Ao abrir o app (ou rodar `php bin/tareas.php`), a migração v30 converte sozinha os valores guardados no banco: cargos, catálogos (tipos de sessão, categorias, situações), status de chamados, situações de admissão e filiação, sindicâncias e votações, entre outros. Se preferir começar do zero com os dados de demonstração em português: `php bin/install.php --reset`.
 
+## Publicar a demonstração na web (Render, grátis)
+O repositório traz `Dockerfile` e `render.yaml`. No [Render](https://render.com): **New → Blueprint**, escolha este repositório e confirme. Em poucos minutos o site fica em `https://sistema-triangular.onrender.com` (ou o nome que o Render atribuir), já com o banco e os logins demo.
+
+- No plano gratuito o serviço dorme após 15 minutos sem visitas: o primeiro acesso depois disso demora uns 30–50 segundos.
+- O disco não é permanente: a cada deploy ou reinício a demonstração volta ao estado do repositório (o que é bom para uma demo pública).
+- Cada `git push` na `main` publica de novo sozinho.
+
+Com Docker em qualquer servidor: `docker build -t triangular . && docker run -p 8080:8080 triangular` → http://localhost:8080
+
 ## Produção (Apache/Nginx)
 - Aponte o *document root* para `public/` (o resto do projeto fica fora da web).
 - Apache: `public/.htaccess` já redireciona tudo para `index.php` (requer `mod_rewrite`).
