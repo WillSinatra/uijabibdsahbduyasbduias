@@ -7,14 +7,26 @@ Aplicação web em PHP 8 para administrar uma Loja: cadastro, oficialidade, sess
 - Nada mais: sem Composer, sem frameworks, sem Node.
 
 ## Rodar na sua máquina
+O repositório já traz o banco de demonstração (`data/acacia.sqlite`) com uma Loja fictícia completa: 45 Irmãos, cargos, sessões com presença, mensalidades e pagamentos, Tesouro, inventário, eventos, documentos, admissões, correspondência e uma eleição aberta. Basta subir o servidor:
 ```bash
-php bin/install.php            # cria o banco SQLite com dados de demonstração
 php -S localhost:8000 -t public public/index.php
 ```
-Abra http://localhost:8000
+Abra http://localhost:8000 (o PHP precisa da extensão `pdo_sqlite` ativada).
 
-- Admin: `admin@acacia.local` / `admin1234`
-- Demo (senha `demo1234`): `venerable@`, `tesorero@`, `secretario@`, `companero@`, `aprendiz@ejemplo.com`
+### Logins demo
+
+| Papel | E-mail | Senha | Irmão |
+|---|---|---|---|
+| Administrador (acesso total) | `admin@acacia.local` | `admin1234` | — |
+| Venerável Mestre | `venerable@ejemplo.com` | `demo1234` | Acosta (Mestre) |
+| Tesoureiro | `tesorero@ejemplo.com` | `demo1234` | Fernández (Mestre) |
+| Secretário | `secretario@ejemplo.com` | `demo1234` | Escobar (Mestre) |
+| Companheiro | `companero@ejemplo.com` | `demo1234` | Peralta (Companheiro) |
+| Aprendiz | `aprendiz@ejemplo.com` | `demo1234` | Castro (Aprendiz) |
+
+Cada login mostra o sistema com as permissões daquele grau e cargo. **Estas senhas são públicas:** em produção, instale com `--sin-demo` ou troque a senha do admin e apague os usuários demo.
+
+Para recriar a demonstração do zero (datas relativas a hoje): `php bin/install.php --reset`.
 
 Opções do instalador: `--sin-demo` (banco vazio, só admin e estrutura) e `--reset` (apaga o SQLite e reinstala).
 Se você não rodar o instalador, a instalação com demo é feita sozinha na primeira vez que abrir o app.

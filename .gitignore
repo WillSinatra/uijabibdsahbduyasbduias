@@ -1,5 +1,7 @@
 # Datos de cada instalación: bancos, arquivos anexos privados, travas das tarefas
 data/*.sqlite
+# Banco de demonstração (dados fictícios e logins demo) incluído no repositório
+!data/acacia.sqlite
 data/*.sqlite-*
 data/privado/
 data/bloqueos/
