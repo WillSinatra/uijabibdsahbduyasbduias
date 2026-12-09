@@ -110,7 +110,8 @@ function migrate() {
 
     // Versiones del esquema: cada bloque corre una sola vez por base.
     $v = (int) setting('schema_v', 0);
-    if ($v >= 30) return;
+    if ($v >= 31) return;
+    if ($v === 30) { migrate_v31(); setting_set('schema_v', '31'); return; }
     $pk = db_driver() === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $nuevas = [];
     foreach (require __DIR__ . '/schema.php' as $sql) {
@@ -140,6 +141,28 @@ function migrate() {
     if ($v < 29) migrate_v29($add);
     setting_set('schema_v', '29');
     setting_set('schema_v', '30');
+    migrate_v31();
+    setting_set('schema_v', '31');
+}
+// v3.1: acesso por grau e por cargo mais estrito. O Tesouro completo deixa de ser visível por grau (cada Irmão vê o seu; o resto, os cargos
+// da tesouraria), o Tesoureiro passa a ver e manejar o Tronco de Beneficência e a Administração da tesouraria, e os Vigilantes, Expertos e o
+// Guarda do Templo ganham seus permissões. Só acrescenta o que falta e só tira o «ver tudo» por grau: o resto do que cada Loja configurou fica.
+function migrate_v31() {
+    q("DELETE FROM permisos WHERE tipo = 'grado' AND modulo IN ('tesoreria/ver_todo', 'tesoreria/detalle_todo')");
+    $cid = []; foreach (rows('SELECT id, nombre FROM cargos') as $c) $cid[$c['nombre']] = (int) $c['id'];
+    $dar = [
+        'Tesoureiro' => [['hospitalia/beneficencia', 1], ['tesoreria/catalogos', 1]],
+        'Primeiro Vigilante' => [['biblioteca/planchas', 1], ['tenidas/resumen', 0], ['hermanos/actividad', 0]],
+        'Segundo Vigilante' => [['biblioteca/planchas', 1], ['tenidas/resumen', 0], ['hermanos/actividad', 0]],
+        'Primeiro Experto' => [['tenidas/convocatorias', 0], ['tenidas/realizadas', 0]],
+        'Segundo Experto' => [['tenidas/convocatorias', 0], ['tenidas/realizadas', 0]],
+        'Guarda do Templo' => [['tenidas/realizadas', 0]],
+    ];
+    foreach ($dar as $c => $mods) {
+        if (!isset($cid[$c])) continue;
+        foreach ($mods as [$m, $ed]) if (!val("SELECT COUNT(*) FROM permisos WHERE modulo = ? AND tipo = 'cargo' AND ref_id = ?", [$m, $cid[$c]]))
+            insert('permisos', ['modulo' => $m, 'tipo' => 'cargo', 'ref_id' => $cid[$c], 'ver' => 1, 'editar' => $ed]);
+    }
 }
 
 // v3.0: el sistema pasa a portugués de Brasil. Los valores guardados que el código compara (cargos, catálogos, estados,
@@ -322,8 +345,9 @@ const TES_PERMISOS = ['tesoreria/ver_todo' => ['Ver tudo', 'Lista de todos os la
     'tesoreria/detalle_propio' => ['Detalhe próprio', 'Abrir os lançamentos próprios, seu comprovante e a conta corrente própria.'],
     'tesoreria/agregar' => ['Adicionar', 'Registrar lançamentos e transferências.'], 'tesoreria/editar' => ['Editar', 'Modificar lançamentos e seus comprovantes.'],
     'tesoreria/borrar' => ['Excluir', 'Excluir lançamentos.']];
+// Por grau, cada Irmão vê só o que é seu: o Tesouro inteiro fica com os cargos (TES_PERMISOS_CARGO).
 const TES_PERMISOS_GRADO = [1 => ['tesoreria/ver_propio', 'tesoreria/detalle_propio'], 2 => ['tesoreria/ver_propio', 'tesoreria/detalle_propio'],
-    3 => ['tesoreria/ver_todo', 'tesoreria/ver_propio', 'tesoreria/detalle_todo', 'tesoreria/detalle_propio']];
+    3 => ['tesoreria/ver_propio', 'tesoreria/detalle_propio']];
 const TES_PERMISOS_CARGO = [
     'Venerável Mestre' => ['tesoreria/ver_todo', 'tesoreria/ver_propio', 'tesoreria/detalle_todo', 'tesoreria/detalle_propio', 'tesoreria/agregar', 'tesoreria/editar', 'tesoreria/borrar'],
     'Tesoureiro' => ['tesoreria/ver_todo', 'tesoreria/ver_propio', 'tesoreria/detalle_todo', 'tesoreria/detalle_propio', 'tesoreria/agregar', 'tesoreria/editar', 'tesoreria/borrar'],

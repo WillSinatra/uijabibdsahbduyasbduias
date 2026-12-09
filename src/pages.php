@@ -51,7 +51,7 @@ function p_dashboard() {
         $h .= card('Minha presença', $a === null ? 's/d' : "$a%", 'Como membro da Loja', '', $link('tenidas/resumen'));
         $h .= card('Minha presença ' . substr(inicio_anio_masonico(), 0, 4), $a2 === null ? 's/d' : "$a2%", 'Ano maçônico em curso', '', $link('tenidas/resumen'));
     }
-    $prox = row("SELECT * FROM tenidas WHERE estado = 'convocada' AND fecha >= ? ORDER BY fecha LIMIT 1", [today()]);
+    $prox = row("SELECT * FROM tenidas WHERE estado = 'convocada' AND fecha >= ?" . (is_admin() ? '' : ' AND grado <= ' . user_grado()) . ' ORDER BY fecha LIMIT 1', [today()]);
     $h .= card('Próxima sessão', $prox ? e(fdate($prox['fecha'])) : '—', $prox ? $prox['tipo'] . ' · ' . grado($prox['grado']) . ' · ' . $prox['hora'] . ' h' : 'Sem convocações', '', $link('tenidas/convocatorias'));
     $h .= '</div>';
 
@@ -351,7 +351,7 @@ function balance_data($d, $hh) {
     $add('Presença dos Irmãos', ['Irmão', 'Grau', 'Presenças', '% de presença'], $body, 'Não há Irmãos ativos.', [], [3 => 'R']);
 
     $add('Pranchas apresentadas', ['Data', 'Grau', 'Título', 'Autor'], array_map(fn($r) => [fdate($r['fecha']), $g($r['grado_min']), (string) $r['titulo'], $r['autor_id'] ? hermano_nombre($r['autor_id']) : (string) $r['autor']],
-        rows("SELECT * FROM documentos WHERE categoria = 'plancha' AND fecha BETWEEN ? AND ? ORDER BY fecha", $rng)));
+        rows("SELECT * FROM documentos WHERE categoria = 'plancha' AND fecha BETWEEN ? AND ?" . (is_admin() ? '' : ' AND grado_min <= ' . user_grado()) . ' ORDER BY fecha', $rng)));
     $add('Propostas de Admissão', ['Data', 'Candidato', 'Padrinho', 'Situação'], array_map(fn($r) => [fdate($r['fecha_solicitud']), $nom($r), $r['padrino_id'] ? hermano_nombre($r['padrino_id']) : '', [estado_badge('sit_admision', $r['estado']), (string) $r['estado']]],
         rows('SELECT * FROM admisiones WHERE fecha_solicitud BETWEEN ? AND ? ORDER BY fecha_solicitud', $rng)));
     $add('Pedidos de Filiação', ['Data', 'Irmão', 'Loja de origem', 'Situação'], array_map(fn($r) => [fdate($r['fecha']), $nom($r), (string) $r['logia_origen'], [estado_badge('sit_afiliacion', $r['estado']), (string) $r['estado']]],
@@ -601,7 +601,7 @@ function p_hoja_de_vida() {
     foreach (rows('SELECT a.desde, a.hasta, c.nombre FROM cargo_asignaciones a JOIN cargos c ON c.id = a.cargo_id WHERE a.hermano_id = ?', [$id]) as $r) $tl[] = [$r['desde'], 'Cargo', $r['nombre'] . ($r['hasta'] ? ' até ' . fdate($r['hasta']) : '')];
     foreach (rows('SELECT ante, desde FROM delegados WHERE hermano_id = ?', [$id]) as $r) $tl[] = [$r['desde'], 'Delegação', 'Delegado perante ' . $r['ante']];
     foreach (rows('SELECT categoria, desde FROM miembros_especiales WHERE hermano_id = ?', [$id]) as $r) $tl[] = [$r['desde'], 'Distinção', 'Membro ' . $r['categoria']];
-    foreach (rows("SELECT titulo, fecha FROM documentos WHERE autor_id = ? AND categoria = 'plancha'", [$id]) as $r) $tl[] = [$r['fecha'], 'Prancha', $r['titulo']];
+    foreach (rows("SELECT titulo, fecha FROM documentos WHERE autor_id = ? AND categoria = 'plancha'" . (is_admin() ? '' : ' AND grado_min <= ' . user_grado()), [$id]) as $r) $tl[] = [$r['fecha'], 'Prancha', $r['titulo']];
     usort($tl, fn($a, $b) => strcmp((string) $b[0], (string) $a[0]));
     $h .= '<h2 class="section-title">Trajetória</h2>' . table_html(['Data', 'Tipo', 'Detalhe'], array_map(fn($r) => [e(fdate($r[0])), badge($r[1]), e($r[2])], $tl), 'Sem antecedentes cadastrados.');
     if ($x['notas'] && can('hermanos/padron', 'editar')) $h .= '<div class="card"><h3>Notas internas</h3><p>' . nl2br(e($x['notas'])) . '</p></div>';
@@ -724,7 +724,7 @@ function p_asistencia() {
     require_perm('tenidas/realizadas');
     $id = (int) get('id');
     $t = row('SELECT * FROM tenidas WHERE id = ?', [$id]);
-    if (!$t) { flash('Sessão não encontrada.', 'err'); redirect('tenidas/convocatorias'); }
+    if (!tenida_visible($t)) { flash('Sessão não encontrada.', 'err'); redirect('tenidas/convocatorias'); }
     $edit = can('tenidas/convocatorias', 'editar');
     $hs = rows("SELECT id, apellido, nombres, grado FROM hermanos WHERE estado = 'activo' AND grado >= ? ORDER BY apellido, nombres", [$t['grado']]);
     if (is_post() && $edit) {

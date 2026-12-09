@@ -216,12 +216,23 @@ function seed_permisos($tipo = null) {
                 'hermanos/incorporaciones', 'hermanos/actividad', 'hermanos/cargos', 'hermanos/miembros-especiales', 'hermanos/delegados', 'hermanos/hoja-de-vida',
                 'tenidas/convocatorias', 'tenidas/realizadas', 'tenidas/resumen', 'secretaria/admisiones', 'secretaria/afiliaciones', 'secretaria/administracion', 'secretaria/correspondencia', 'biblioteca/documentos',
                 'mensajeria/difusion', 'hermanos/documentacion', 'hermanos/firma', 'sistema/avisos-correo', 'logia/balance-oficial'],
-            'Tesoureiro' => ['tesoreria/inventario', 'tesoreria/administracion', 'logia/balance-anual', 'hermanos/padron'],
+            // O Tesouro e o Tronco de Beneficência (saco da viúva) só os manejam os cargos: Tesoureiro e Hospitaleiro (e o Venerável).
+            'Tesoureiro' => ['tesoreria/inventario', 'tesoreria/administracion', 'tesoreria/catalogos', 'logia/balance-anual', 'hermanos/padron', 'hospitalia/beneficencia'],
             'Hospitaleiro' => ['hospitalia/beneficencia', 'hospitalia/acciones-filantropicas'],
             'Bibliotecário' => ['biblioteca/documentos', 'biblioteca/planchas', 'biblioteca/videos'],
             'Orador' => ['biblioteca/planchas', 'logia/resoluciones'],
             'Mestre de Cerimônias' => ['tenidas/convocatorias', 'tenidas/realizadas', 'logia/calendario'],
+            // Vigilantes: instrução das Colunas (recebem as pranchas) e acompanhamento da presença.
+            'Primeiro Vigilante' => ['biblioteca/planchas', 'tenidas/resumen', 'hermanos/actividad'],
+            'Segundo Vigilante' => ['biblioteca/planchas', 'tenidas/resumen', 'hermanos/actividad'],
+            // Expertos e Guarda do Templo: preparam as sessões e controlam a entrada (presença).
+            'Primeiro Experto' => ['tenidas/convocatorias', 'tenidas/realizadas'],
+            'Segundo Experto' => ['tenidas/convocatorias', 'tenidas/realizadas'],
+            'Guarda do Templo' => ['tenidas/realizadas'],
         ];
+        // Estes cargos só consultam: não editam o que recebem aqui (o Tesoureiro edita o Tronco junto com o Hospitaleiro).
+        $soloVer = ['Primeiro Vigilante' => ['tenidas/resumen', 'hermanos/actividad'], 'Segundo Vigilante' => ['tenidas/resumen', 'hermanos/actividad'],
+            'Primeiro Experto' => ['tenidas/convocatorias', 'tenidas/realizadas'], 'Segundo Experto' => ['tenidas/convocatorias', 'tenidas/realizadas'], 'Guarda do Templo' => ['tenidas/realizadas']];
         $soloAdmin = ['sistema/usuarios', 'sistema/permisos-grado', 'sistema/permisos-cargo', 'sistema/configuracion', 'sistema/registros'];
         $cid = []; foreach (rows('SELECT id, nombre FROM cargos') as $c) $cid[$c['nombre']] = $c['id'];
         foreach ($porCargo as $c => $mods) {
@@ -229,7 +240,7 @@ function seed_permisos($tipo = null) {
             foreach ($mods as $m) {
                 if ($m === 'tesoreria/tesoro') continue; // sus permisos salen de TES_PERMISOS_CARGO
                 if (in_array($m, PUBLIC_MODULES, true) || ($c === 'Venerável Mestre' && $m === 'sistema/usuarios')) continue;
-                $ed = !($c === 'Venerável Mestre' && in_array($m, $soloAdmin, true)) && !($c === 'Tesoureiro' && $m === 'hermanos/padron');
+                $ed = !($c === 'Venerável Mestre' && in_array($m, $soloAdmin, true)) && !($c === 'Tesoureiro' && $m === 'hermanos/padron') && !in_array($m, $soloVer[$c] ?? [], true);
                 insert('permisos', ['modulo' => $m, 'tipo' => 'cargo', 'ref_id' => $cid[$c], 'ver' => 1, 'editar' => $ed ? 1 : 0]);
             }
         }

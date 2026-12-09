@@ -902,9 +902,15 @@ function p_permisos_tesoro($tipo, array $refs, $edit) {
 }
 
 /* ================= NOVEDADES Y ACERCA DE ================= */
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 function novedades() {
     return [
+        ['1.10.0', '2026-12-09', [
+            ['Segurança', 'O Tesouro completo (livro, saldos e a conta corrente dos demais) deixa de ser visível para todos os Mestres: cada Irmão vê só o seu, e o resto fica com o Venerável Mestre e os cargos da tesouraria.', 'sistema/permisos'],
+            ['Novo', 'O Tesoureiro passa a ver e manejar o Tronco de Beneficência (saco da viúva), junto com o Hospitaleiro, e a Administração da tesouraria.', 'sistema/permisos'],
+            ['Novo', 'Permissões por padrão para o Primeiro e o Segundo Vigilante, o Primeiro e o Segundo Experto e o Guarda do Templo.', 'sistema/permisos'],
+            ['Segurança', 'As sessões, pranchas e documentos de um grau superior não aparecem mais no Início, no livro de presença, na lista de presença, no Histórico Maçônico nem no Balanço Anual de quem não tem esse grau.', 'sistema/permisos'],
+        ]],
         ['1.9.0', '2026-12-01', [
             ['Novo', 'Águia Bicéfala: o assistente da barra superior. Mostra a ajuda da tela em que você está, busca no Guia de uso e responde consultas sobre seu saldo, suas mensalidades, seu último pagamento, sua presença, as próximas sessões e eventos, os aniversários do mês e seus chamados, sempre com suas permissões.', 'general/aguila-bicefala'],
             ['Novo', 'Ao tocar a águia aparece a coroa imperial sobre as duas cabeças, a águia desce voando e o painel se abre a partir dela. Minimizada, a águia espera em um canto e olha para o ponteiro; ao fechar, volta para a barra. Com «reduzir movimento» ativado no dispositivo, tudo aparece direto.', 'general/aguila-bicefala'],

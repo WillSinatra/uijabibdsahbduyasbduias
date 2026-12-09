@@ -336,7 +336,7 @@ function p_realizadas() {
 function p_tenida_libro() {
     require_perm('tenidas/realizadas');
     $t = row('SELECT * FROM tenidas WHERE id = ?', [(int) get('id')]);
-    if (!$t) { flash('Sessão não encontrada.', 'err'); redirect('tenidas/realizadas'); }
+    if (!tenida_visible($t)) { flash('Sessão não encontrada.', 'err'); redirect('tenidas/realizadas'); }
     $rs = rows('SELECT h.matricula, h.apellido, h.nombres, h.grado, a.presente, a.justificada FROM asistencias a JOIN hermanos h ON h.id = a.hermano_id WHERE a.tenida_id = ? ORDER BY h.grado DESC, h.apellido', [$t['id']]);
     audit('exportar', 'tenidas', $t['id'], 'livro de presença');
     csv_out('livro-presenca-' . $t['fecha'], ['Sessão', 'Matrícula', 'Irmão', 'Grau', 'Presença'], array_map(fn($r) => [fdate($t['fecha']) . ' · ' . $t['tipo'], $r['matricula'], nombre_h($r), grado($r['grado']),
