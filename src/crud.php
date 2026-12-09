@@ -945,8 +945,8 @@ function crud_dispatch($path, $def, $action, $id) {
         $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
         $cols = isset($def['columns']) ? array_intersect_key(array_replace(array_flip($def['columns']), $def['fields']), array_flip($def['columns'])) + $def['fields'] : $def['fields'];
         $cols = array_filter($cols, fn($fd) => !in_array($fd['type'], ['image', 'file'], true) && (empty($fd['virtual']) || isset($fd['list_fn'])));
-        fputcsv($out, array_map(fn($fd) => $fd['label'], $cols), ';');
-        foreach ($data as $r) fputcsv($out, array_map(fn($k) => trim(html_entity_decode(strip_tags(field_display($cols[$k], $r[$k] ?? '', !empty($cols[$k]['virtual']) ? $r : [])))), array_keys($cols)), ';');
+        fputcsv($out, array_map(fn($fd) => $fd['label'], $cols), ';', '"', '');
+        foreach ($data as $r) fputcsv($out, array_map(fn($k) => trim(html_entity_decode(strip_tags(field_display($cols[$k], $r[$k] ?? '', !empty($cols[$k]['virtual']) ? $r : [])))), array_keys($cols)), ';', '"', '');
         exit;
     }
 

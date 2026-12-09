@@ -14,8 +14,9 @@ $msgs = $u ? mensajes_no_leidos((int) $u['id']) : 0;
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title ? "$title · " : '') . e(cfg('app_name')) ?></title>
+<link rel="icon" type="image/svg+xml" href="<?= e(asset('favicon.svg')) ?>">
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
-<script>(() => { const t = localStorage.getItem('theme') || 'system'; const l = t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; })();</script>
+<script nonce="<?= e(csp_nonce()) ?>">(() => { const t = localStorage.getItem('theme') || 'system'; const l = t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; })();</script>
 </head>
 <body class="<?= $bare ? 'bare' : '' ?>">
 <?php if ($bare): ?>
@@ -37,7 +38,7 @@ if (!$inMenu && !empty($trail[0][0])) $navCur = $trail[0][0];
 $nombreU =$u['apellido'] ? nombre_h($u) : $u['email'];
 $ini = $u['apellido'] ? mb_strtoupper(mb_substr($u['apellido'], 0, 1) . mb_substr($u['nombres'] ?? '', 0, 1)) : mb_strtoupper(mb_substr($u['email'], 0, 1));
 ?>
-<script>if (localStorage.getItem('sb-collapsed') === '1' && innerWidth > 980) document.body.classList.add('sb-collapsed');</script>
+<script nonce="<?= e(csp_nonce()) ?>">if (localStorage.getItem('sb-collapsed') === '1' && innerWidth > 980) document.body.classList.add('sb-collapsed');</script>
 <a class="skip" href="#main">Ir para o conteúdo</a>
 <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
   <div class="brand">
@@ -137,12 +138,12 @@ foreach (rows('SELECT u.id, u.email, h.apellido, h.nombres FROM usuarios u LEFT 
   <dialog class="dlg dlg-sm dlg-conv" id="dlg-conv">
     <form method="get" action="<?= e(url('mensajeria/nuevo')) ?>">
       <input type="hidden" name="tipo" value="privada">
-      <div class="dlg-title"><h3>Nova conversa</h3><button type="button" class="icon-btn sm" onclick="this.closest('dialog').close()" aria-label="Fechar"><?= icon('x') ?></button></div>
+      <div class="dlg-title"><h3>Nova conversa</h3><button type="button" class="icon-btn sm" data-cerrar-dialog aria-label="Fechar"><?= icon('x') ?></button></div>
       <label class="dlg-field"><span>Selecionar Irmão <b class="req">*</b></span>
         <select name="para" id="conv-para" data-combo data-ph="Buscar Irmão pelo nome…" data-none="Não encontramos Irmãos com esse nome."><option value=""></option><?php foreach ($convOpts as $k => $l): ?><option value="<?= e($k) ?>"><?= e($l) ?></option><?php endforeach; ?></select>
       </label>
       <small class="muted">Digite para buscar pelo nome ou sobrenome. Vários Irmãos? <a class="ul" href="<?= e(url('mensajeria/nuevo?tipo=grupo')) ?>">Crie um grupo</a><?php if (puede_difundir()): ?> ou <a class="ul" href="<?= e(url('mensajeria/nuevo?tipo=broadcast')) ?>">envie uma difusão</a><?php endif; ?>.</small>
-      <div class="dlg-actions"><button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancelar</button><button class="btn" data-conv-go disabled>Iniciar conversa</button></div>
+      <div class="dlg-actions"><button type="button" class="btn ghost" data-cerrar-dialog>Cancelar</button><button class="btn" data-conv-go disabled>Iniciar conversa</button></div>
     </form>
   </dialog>
   <?= function_exists('aguila_panel_html') ? aguila_panel_html() : '' ?>

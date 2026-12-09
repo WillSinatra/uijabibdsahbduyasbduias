@@ -1,3 +1,24 @@
+// Acciones declarativas (reemplazan los onclick/onsubmit en línea, que la política de seguridad CSP bloquea).
+// Se escuchan en fase de captura: una confirmación cancelada frena el envío antes que cualquier otro manejador.
+document.addEventListener('submit', (e) => {
+  const f = e.target;
+  if (f instanceof HTMLFormElement && f.dataset.confirm !== undefined && !confirm(f.dataset.confirm)) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+document.addEventListener('click', (e) => {
+  const t = e.target instanceof Element ? e.target : null; if (!t) return;
+  const c = t.closest('[data-confirm]');
+  if (c && c.tagName !== 'FORM' && !confirm(c.dataset.confirm)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (t.closest('[data-cerrar-dialog]')) t.closest('dialog')?.close();
+  if (t.closest('[data-imprimir]')) print();
+  if (t.closest('[data-volver]')) { e.preventDefault(); history.back(); }
+  if (t.closest('[data-enviar-form-sec]')) { e.preventDefault(); t.closest('.form-wrap')?.querySelector('form.form-sec')?.requestSubmit(); }
+  if (t.closest('[data-marcar-presentes]')) document.querySelectorAll('input[value=presente]').forEach((r) => { r.checked = true; });
+}, true);
+document.addEventListener('change', (e) => { if (e.target instanceof Element && e.target.matches('[data-envio-auto]')) e.target.form?.submit(); });
+document.querySelectorAll('[data-stop-prop]').forEach((a) => a.addEventListener('click', (e) => e.stopPropagation()));
+// Impresión automática de listados (?imprimir)
+if (document.querySelector('[data-auto-imprimir]')) addEventListener('load', () => setTimeout(() => print(), 300));
+
 // Botón del menú: en escritorio colapsa la barra lateral (se recuerda); en móvil la abre.
 document.querySelector('.sb-toggle')?.addEventListener('click', () => {
   if (innerWidth <= 980) { document.body.classList.toggle('nav-open'); return; }
@@ -724,7 +745,7 @@ document.querySelectorAll('form[data-tes-perm] tr').forEach((tr) => {
     aviso.innerHTML = '<div><b>' + esc(nombres(otros)) + (uno ? ' está' : ' estão') + ' editando isto</b> (' + esc(otros.map((x) => x.desde).join(', ')) + '). '
       + (forzado ? 'Você continua editando: ao salvar, grava-se o que você tem na tela, o que pode sobrescrever o que ' + (uno ? 'essa pessoa salvar' : 'elas salvarem') + '.'
         : 'Se os dois salvarem, o último sobrescreve as alterações do outro. Convém esperar ou combinar.') + '</div>'
-      + (forzado ? '' : '<div class="reserva-acc"><button type="button" class="btn sm" data-forzar>Editar mesmo assim</button> <a class="btn ghost sm" href="javascript:history.back()">Voltar</a></div>');
+      + (forzado ? '' : '<div class="reserva-acc"><button type="button" class="btn sm" data-forzar>Editar mesmo assim</button> <a class="btn ghost sm" href="#" data-volver>Voltar</a></div>');
     if (!forzado) botones().forEach((b) => { b.disabled = true; });
   };
   const enviar = (accion) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams({ _csrf: csrf, accion }) })

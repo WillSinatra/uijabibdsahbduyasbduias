@@ -212,7 +212,7 @@ function p_avisos_correo() {
             . form_section($d[0], '<p class="muted full-row">' . e($d[1]) . '</p>' . form_fields_html($f, array_keys($f), ['asunto' => $p['asunto'], 'cuerpo' => $p['cuerpo'], 'activo' => $p['activo'] ? 1 : 0])
                 . '<div class="full-row"><span class="lbl">Variáveis</span><div class="chips" data-insertar-en="cuerpo">' . $vars . '</div>' . ($d[5] ? '<small class="help">Obrigatória: ' . e(implode(', ', array_map(fn($x) => '{' . $x . '}', $d[5]))) . '.</small>' : '') . '</div>', 'mail')
             . ($edit ? '<div class="form-actions"><a class="btn ghost" href="' . e(url($self)) . '">Voltar</a>'
-                . ($p['propia'] ? '<button class="btn ghost" name="accion" value="restablecer" formnovalidate onclick="return confirm(\'Voltar ao texto original?\')">' . icon('refresh') . 'Texto original</button>' : '')
+                . ($p['propia'] ? '<button class="btn ghost" name="accion" value="restablecer" formnovalidate data-confirm="Voltar ao texto original?">' . icon('refresh') . 'Texto original</button>' : '')
                 . '<button class="btn ghost" name="accion" value="probar">' . icon('send') . 'Enviar um teste para mim</button><button class="btn" name="accion" value="guardar">' . icon('save') . 'Salvar</button></div>' : '')
             . '</form><aside class="card panel plant-prev"><div class="panel-head"><h3>Pré-visualização</h3><small class="muted">com dados de exemplo</small></div>'
             . '<div class="sec-body"><p><b data-prev-asunto>' . e(plantilla_render($p['asunto'], $ej)) . '</b></p><pre class="mail-prev" data-prev-cuerpo>' . e(plantilla_render($p['cuerpo'], $ej)) . '</pre></div>'
@@ -377,6 +377,6 @@ function tareas_diarias($forzar = false) {
 
 // Variables de la plantilla «convocatoria» para una tenida.
 function convocatoria_vars(array $t, $id) {
-    return ['fecha' => fdate($t['fecha']), 'hora' => $t['hora'] ?: '—', 'tipo' => mb_strtolower((string) ($t['tipo'] ?? '')), 'grado' => GRADOS[(int) ($t['grado'] ?? 1)] ?? 'Aprendiz',
+    return ['fecha' => fdate($t['fecha']), 'hora' => ($t['hora'] ?? '') ?: '—', 'tipo' => mb_strtolower((string) ($t['tipo'] ?? '')), 'grado' => GRADOS[(int) ($t['grado'] ?? 1)] ?? 'Aprendiz',
         'orden_dia' => trim((string) ($t['orden_dia'] ?? '')) ?: '—', 'enlace' => abs_url("tenidas/convocatorias/$id")];
 }

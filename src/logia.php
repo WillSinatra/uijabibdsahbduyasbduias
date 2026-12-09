@@ -26,7 +26,7 @@ function p_calendario_evento($id) {
     $acts = '';
     if (can('logia/calendario', 'editar'))
         $acts = '<a class="btn" href="' . e(url("logia/calendario/$id/editar")) . '">' . icon('edit') . 'Editar</a>'
-            . '<form method="post" class="inline" action="' . e(url("logia/eventos/$id/borrar")) . '" onsubmit="return confirm(\'Excluir este evento? Não é possível desfazer.\')">' . csrf_field()
+            . '<form method="post" class="inline" action="' . e(url("logia/eventos/$id/borrar")) . '" data-confirm="Excluir este evento? Não é possível desfazer.">' . csrf_field()
             . '<input type="hidden" name="_back" value="logia/calendario"><button class="btn ghost danger-text">' . icon('trash') . 'Excluir</button></form>';
     $mes = substr($ini, 0, 7);
     render('page', ['title' => 'Evento', 'html' => $h, 'actions' => $acts, 'crumb_trail' => [['logia/calendario' . ($mes ? "?m=$mes" : ''), 'Calendário']]]);
@@ -113,7 +113,7 @@ function p_galeria_album($id) {
         $menu = $edit ? '<details class="dd"><summary class="icon-btn sm" title="Ações">' . icon('dots') . '</summary><div class="dd-menu">'
             . (!$esPortada ? '<form method="post">' . csrf_field() . '<input type="hidden" name="accion" value="portada"><input type="hidden" name="foto" value="' . (int) $fo['id'] . '"><button>' . icon('star') . 'Usar como capa</button></form>' : '')
             . '<form method="post" class="dd-form">' . csrf_field() . '<input type="hidden" name="accion" value="titulo"><input type="hidden" name="foto" value="' . (int) $fo['id'] . '"><input name="titulo" maxlength="200" value="' . e($fo['titulo']) . '" placeholder="Legenda" aria-label="Legenda"><button>' . icon('save') . 'Salvar legenda</button></form>'
-            . '<form method="post" onsubmit="return confirm(\'Excluir esta foto?\')">' . csrf_field() . '<input type="hidden" name="accion" value="quitar"><input type="hidden" name="foto" value="' . (int) $fo['id'] . '"><button class="danger-item">' . icon('trash') . 'Excluir foto</button></form>'
+            . '<form method="post" data-confirm="Excluir esta foto?">' . csrf_field() . '<input type="hidden" name="accion" value="quitar"><input type="hidden" name="foto" value="' . (int) $fo['id'] . '"><button class="danger-item">' . icon('trash') . 'Excluir foto</button></form>'
             . '</div></details>' : '';
         $grid .= '<figure class="gal-item"><a class="gal-img" href="' . e($u) . '" data-lightbox="' . $i . '" data-cap="' . e($fo['titulo']) . '"><img src="' . e($u) . '" alt="' . e($fo['titulo'] ?: $al['titulo']) . '" loading="lazy"></a>'
             . '<figcaption><div>' . ($fo['titulo'] !== '' ? '<span class="small">' . e($fo['titulo']) . '</span>' : '') . ($esPortada ? ' ' . badge('Capa', 'gold') : '') . '</div>' . $menu . '</figcaption></figure>';
@@ -220,7 +220,7 @@ function p_galeria_agrupar() {
                 . '<div class="full-row"><button class="btn">' . icon('image') . 'Agrupar os escolhidos</button></div>', 'image') . '</form>';
     } else $h .= form_section('Fotos anteriores', '<p class="full-row muted">Não há fotos anteriores do mesmo dia para agrupar.</p>', 'image');
     if ($agrupados)
-        $h .= '<form method="post" class="form" onsubmit="return confirm(\'Devolver cada foto anterior ao seu álbum original?\')">' . csrf_field() . '<input type="hidden" name="accion" value="deshacer">'
+        $h .= '<form method="post" class="form" data-confirm="Devolver cada foto anterior ao seu álbum original?">' . csrf_field() . '<input type="hidden" name="accion" value="deshacer">'
             . form_section('Desfazer', '<p class="full-row muted">' . count($agrupados) . ' fotos anteriores estão agrupadas. Ao desfazer, cada uma volta ao seu álbum original com seu título; as fotos enviadas depois ficam onde estão.</p><div class="full-row"><button class="btn ghost">' . icon('refresh') . 'Desfazer o agrupamento</button></div>', 'refresh') . '</form>';
     render('page', ['title' => 'Agrupar as fotos anteriores', 'html' => $h . '</div>', 'crumb_trail' => [['logia/galeria', 'Galeria']]]);
 }

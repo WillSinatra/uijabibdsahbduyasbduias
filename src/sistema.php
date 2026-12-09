@@ -268,7 +268,7 @@ function p_perfil() {
                 . form_section($on ? 'Desativar autenticação' : 'Ativar autenticação', $body) . '</form>' . $acts('Salvar', 'f-2fa');
             if ($on) {
                 $quedan = count(json_decode((string) $us['totp_recuperacion'], true) ?: []);
-                $h .= '<form method="post" id="f-2fa-r" onsubmit="return confirm(\'Os códigos de recuperação anteriores deixarão de funcionar. Continuar?\')">' . csrf_field() . '<input type="hidden" name="accion" value="2fa_recovery">'
+                $h .= '<form method="post" id="f-2fa-r" data-confirm="Os códigos de recuperação anteriores deixarão de funcionar. Continuar?">' . csrf_field() . '<input type="hidden" name="accion" value="2fa_recovery">'
                     . form_section('Códigos de recuperação', '<div class="full-row rec-count' . ($quedan <= 2 ? ' low' : '') . '"><b>Restam ' . $quedan . ' código' . ($quedan === 1 ? '' : 's') . '</b> de recuperação sem uso.'
                         . ($quedan <= 2 ? ' <span>Gere novos códigos agora: se ficar sem códigos e perder o celular, você vai precisar que um administrador desative a verificação em dois fatores.</span>' : '') . '</div>'
                         . '<p class="muted full-row">Se perder o celular, entre com um destes códigos em vez do código do aplicativo. Cada um serve apenas uma vez. São salvos criptografados (somente sua impressão): para vê-los de novo é preciso gerar outros, pois são exibidos apenas uma vez.</p>'
@@ -466,7 +466,7 @@ function p_notificaciones() {
     if ($admin) $h .= '<dialog class="dlg" id="dlg-aviso"><h3>Enviar aviso geral</h3><form method="post" class="form">' . csrf_field() . '<input type="hidden" name="accion" value="enviar">'
         . '<div class="form-sec">' . form_fields_html(['titulo' => f('Título', 'text', ['req' => 1, 'full' => 1]), 'texto' => f('Mensagem', 'textarea', ['max' => 1000]),
             'grado_min' => f('Destinatários', 'select', ['req' => 1, 'full' => 1, 'options' => [1 => 'Todos os Irmãos', 2 => 'Companheiros e Mestres', 3 => 'Apenas Mestres']])], ['titulo', 'texto', 'grado_min'], ['grado_min' => 1]) . '</div>'
-        . '<div class="dlg-actions"><button class="btn ghost" type="button" onclick="this.closest(\'dialog\').close()">Cancelar</button><button class="btn">' . icon('send') . 'Enviar</button></div></form></dialog>';
+        . '<div class="dlg-actions"><button class="btn ghost" type="button" data-cerrar-dialog>Cancelar</button><button class="btn">' . icon('send') . 'Enviar</button></div></form></dialog>';
     page('Notificações', $h);
 }
 
@@ -715,7 +715,7 @@ function p_usuarios() {
     $sinUsuario = (int) val("SELECT COUNT(*) FROM hermanos h LEFT JOIN usuarios u ON u.hermano_id = h.id WHERE u.id IS NULL AND h.estado = 'activo' AND h.email IS NOT NULL AND h.email <> ''");
     $qsHidden = '<input type="hidden" name="_qs" value="' . e($_SERVER['QUERY_STRING'] ?? '') . '">';
     $menu = '<div class="dd-label">Ações</div><a href="' . e(url('sistema/usuarios/nuevo')) . '">' . icon('user-plus') . 'Adicionar usuário</a>'
-        . '<form method="post" onsubmit="return confirm(\'Será criado um usuário com senha temporária para cada Irmão ativo com e-mail e sem acesso (' . $sinUsuario . '). Continuar?\')">' . csrf_field()
+        . '<form method="post" data-confirm="Será criado um usuário com senha temporária para cada Irmão ativo com e-mail e sem acesso (' . $sinUsuario . '). Continuar?">' . csrf_field()
         . '<input type="hidden" name="accion" value="crear_todos"><button' . ($sinUsuario ? '' : ' disabled') . '>' . icon('users') . 'Criar acessos para Irmãos sem usuário (' . $sinUsuario . ')</button></form>'
         . '<div class="dd-label">Filtros</div>' . dd_filter('Filtrar por estado', 'f_activo', $ests, get('f_activo')) . dd_filter('Filtrar por grau', 'f_grado', GRADOS, get('f_grado'))
         . dd_filter('Filtrar por papel', 'f_rol', $roles, get('f_rol'))
@@ -726,7 +726,7 @@ function p_usuarios() {
         . sort_th('Irmão', 'hermano', $sort, $dir, 'wide') . sort_th('Estado', 'estado', $sort, $dir) . sort_th('Senha temporária', 'temporal', $sort, $dir) . sort_th('Último acesso', 'ingreso', $sort, $dir, 'num') . '</tr></thead><tbody>';
     foreach ($list as $r) {
         $m = '<a href="' . e(url('sistema/usuarios/editar?id=' . $r['id'])) . '">' . icon('edit') . 'Editar</a>'
-            . '<form method="post" action="' . e(url('sistema/usuarios/' . $r['id'] . '/reset-password')) . '" onsubmit="return confirm(\'Será gerada uma nova senha temporária e a atual deixará de funcionar. Continuar?\')">' . csrf_field() . $qsHidden . '<button>' . icon('key') . 'Redefinir senha</button></form>'
+            . '<form method="post" action="' . e(url('sistema/usuarios/' . $r['id'] . '/reset-password')) . '" data-confirm="Será gerada uma nova senha temporária e a atual deixará de funcionar. Continuar?">' . csrf_field() . $qsHidden . '<button>' . icon('key') . 'Redefinir senha</button></form>'
             . ((int) $r['id'] !== $me ? '<form method="post">' . csrf_field() . $qsHidden . '<input type="hidden" name="accion" value="toggle"><input type="hidden" name="id" value="' . $r['id'] . '"><button class="' . ($r['activo'] ? 'danger-item' : '') . '">' . icon('power') . ($r['activo'] ? 'Desativar' : 'Ativar') . '</button></form>' : '');
         $tags = ($r['rol'] === 'admin' ? '<span>Administrador</span>' : '') . ($r['totp_activo'] ? '<span>Dois fatores</span>' : '') . ($r['telegram_chat'] ? '<span>Telegram</span>' : '');
         $h .= '<tr><td class="c-menu">' . row_menu($m) . '</td><td class="num">' . e($r['matricula'] ?: '—') . '</td><td>' . grado_badge($r['grado']) . '</td>'
@@ -748,7 +748,7 @@ function temp_pw_dialog() {
         . '<p class="muted">Copie agora e entregue ao Irmão por um meio seguro: ela não é exibida novamente. Ao entrar, o sistema pedirá que escolha uma senha própria.</p>'
         . table_html(['Irmão', 'E-mail', 'Senha temporária'], array_map(fn($x) => [e($x[0]), e($x[1]), '<code>' . e($x[2]) . '</code>'], $c))
         . '<textarea id="pw-copy" class="vh" readonly>' . e($txt) . '</textarea>'
-        . '<div class="dlg-actions"><button class="btn ghost" type="button" data-copy="pw-copy">' . icon('copy') . 'Copiar</button><button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Pronto</button></div></dialog>';
+        . '<div class="dlg-actions"><button class="btn ghost" type="button" data-copy="pw-copy">' . icon('copy') . 'Copiar</button><button class="btn" type="button" data-cerrar-dialog>Pronto</button></div></dialog>';
 }
 function p_usuario_form() {
     require_perm('sistema/usuarios', 'editar');
@@ -857,7 +857,7 @@ function p_permisos($tipo, $m = null) {
         $h .= '</div></section>';
     }
     if ($edit) $h .= '<section class="card panel hub-sec"><div class="panel-head"><h3>Restaurar todas as permissões</h3></div><div class="sec-body"><p class="muted">Substitui as permissões por ' . $tipoLbl . ' de todas as seções pelos seus valores padrão.</p>'
-        . '<form method="post" onsubmit="return confirm(\'As alterações feitas nas permissões por ' . $tipoLbl . ' serão perdidas. Continuar?\')">' . csrf_field() . '<input type="hidden" name="accion" value="reset"><button class="btn danger-outline">Restaurar todas as permissões</button></form></div></section>';
+        . '<form method="post" data-confirm="As alterações feitas nas permissões por ' . $tipoLbl . ' serão perdidas. Continuar?">' . csrf_field() . '<input type="hidden" name="accion" value="reset"><button class="btn danger-outline">Restaurar todas as permissões</button></form></div></section>';
     page($titulo, $h . '</div>');
 }
 

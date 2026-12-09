@@ -180,7 +180,7 @@ function p_hermano_documentacion($id) {
         $ver = in_array($d['mime'], ['application/pdf', 'image/jpeg', 'image/png'], true);
         $acts = ($ver ? '<a class="icon-btn sm" href="' . e(url("$self?ver={$d['id']}")) . '" target="_blank" rel="noopener" title="Ver">' . icon('eye') . '</a>' : '')
             . '<a class="icon-btn sm" href="' . e(url("$self?descargar={$d['id']}")) . '" title="Baixar">' . icon('download') . '</a>'
-            . ($edit ? '<form method="post" class="inline" onsubmit="return confirm(\'Excluir este documento? Não é possível desfazer.\')">' . csrf_field() . '<input type="hidden" name="accion" value="borrar"><input type="hidden" name="doc" value="' . (int) $d['id'] . '"><button class="icon-btn sm" title="Excluir">' . icon('trash') . '</button></form>' : '');
+            . ($edit ? '<form method="post" class="inline" data-confirm="Excluir este documento? Não é possível desfazer.">' . csrf_field() . '<input type="hidden" name="accion" value="borrar"><input type="hidden" name="doc" value="' . (int) $d['id'] . '"><button class="icon-btn sm" title="Excluir">' . icon('trash') . '</button></form>' : '');
         $body[] = [badge(DOC_TIPOS[$d['tipo']] ?? $d['tipo']), '<strong>' . e($d['titulo']) . '</strong>' . ($d['notas'] ? '<div class="muted small">' . e($d['notas']) . '</div>' : ''),
             '<span class="small">' . e($d['nombre_original']) . '</span> <span class="muted small">' . e(tamano_txt($d['tamano'])) . '</span>', e(fdatetime($d['fecha'])), '<div class="row-acts">' . $acts . '</div>'];
     }
@@ -231,7 +231,7 @@ function p_hermano_firma($id) {
     }
     $h = hermano_cabecera($x, 'firma');
     $actual = $x['firma'] ? '<div class="firma-box"><img src="' . e(url("$self?ver=1&v=" . substr(md5($x['firma']), 0, 8))) . '" alt="Assinatura de ' . e(nombre_h($x)) . '"></div><p class="muted small">Enviada em ' . e(fdatetime($x['firma_fecha'])) . '. É usada nos documentos PDF que o Irmão assina (por exemplo, o Balanço anual quando ocupa o cargo de Venerável Mestre ou de Secretário).</p>'
-        . ($edit ? '<form method="post" onsubmit="return confirm(\'Remover a assinatura?\')">' . csrf_field() . '<input type="hidden" name="accion" value="quitar"><button class="btn ghost sm danger-text">' . icon('trash') . 'Remover assinatura</button></form>' : '')
+        . ($edit ? '<form method="post" data-confirm="Remover a assinatura?">' . csrf_field() . '<input type="hidden" name="accion" value="quitar"><button class="btn ghost sm danger-text">' . icon('trash') . 'Remover assinatura</button></form>' : '')
         : '<p class="muted">Ainda não há uma assinatura enviada.</p>';
     $h .= form_section('Assinatura atual', '<div class="full-row">' . $actual . '</div>', 'edit');
     if ($edit) {

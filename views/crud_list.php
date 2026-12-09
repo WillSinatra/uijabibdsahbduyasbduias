@@ -17,7 +17,7 @@ $rowMenu = function ($r) use ($def, $path, $can_edit, $can_del) {
         $m .= '<a href="' . e(archivo_url($r[$k], $fd, $r['id'])) . '" target="_blank">' . icon('file') . 'Ver ' . e(mb_strtolower($fd['type'] === 'image' ? 'imagem' : 'arquivo')) . '</a>';
     if ($can_edit) $m .= '<a href="' . e(url("$path/{$r['id']}/editar")) . '">' . icon('edit') . 'Editar</a>';
     if ($can_del) {
-        $m .= '<form method="post" action="' . e(url("$path/{$r['id']}/borrar")) . '" onsubmit="return confirm(\'Excluir este registro? Não é possível desfazer.\')">' . csrf_field()
+        $m .= '<form method="post" action="' . e(url("$path/{$r['id']}/borrar")) . '" data-confirm="Excluir este registro? Não é possível desfazer.">' . csrf_field()
             . '<input type="hidden" name="_back" value="' . e($path . (($_SERVER['QUERY_STRING'] ?? '') ? '?' . $_SERVER['QUERY_STRING'] : '')) . '">'
             . '<button class="danger-item">' . icon('trash') . 'Excluir</button></form>';
     }
@@ -150,4 +150,4 @@ $sortLink = function ($k) use ($sort, $dir, $qs) {
 <?php endif; ?>
   <?= list_foot(count($rows), $total, $page, $pages, $per, $total === 1 ? $sing : $plural) ?>
 </section>
-<?php if ($print): ?><script>addEventListener('load', () => setTimeout(() => print(), 300));</script><?php endif; ?>
+<?php if ($print): ?><div data-auto-imprimir hidden></div><?php endif; ?>

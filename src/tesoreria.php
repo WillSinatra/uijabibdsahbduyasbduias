@@ -100,7 +100,7 @@ function tesoro_por_mes($path, $def) {
     $cat = rows("SELECT COALESCE(NULLIF(categoria, ''), 'Sem categoria') c, SUM(CASE WHEN tipo = 'ingreso' THEN monto ELSE 0 END) i, SUM(CASE WHEN tipo = 'egreso' THEN monto ELSE 0 END) e
         FROM movimientos WHERE cuenta = 'tesoro' AND fecha BETWEEN ? AND ? GROUP BY COALESCE(NULLIF(categoria, ''), 'Sem categoria') ORDER BY 1", ["$a-01-01", "$a-12-31"]);
     $opts = ''; foreach ($anios as $y) $opts .= '<option' . ($y === $a ? ' selected' : '') . '>' . $y . '</option>';
-    $html = crud_tabs_html($path, $def, 'mes') . '<div class="toolbar"><form method="get" class="inline-form"><input type="hidden" name="vista" value="mes"><label>Ano <select name="anio" data-autosubmit onchange="this.form.submit()">' . $opts . '</select></label></form></div>'
+    $html = crud_tabs_html($path, $def, 'mes') . '<div class="toolbar"><form method="get" class="inline-form"><input type="hidden" name="vista" value="mes"><label>Ano <select name="anio" data-autosubmit data-envio-auto>' . $opts . '</select></label></form></div>'
         . '<div class="cards">' . card('Saldo em 31/12/' . ($a - 1), money($s0)) . card("Receitas $a", money($ti), '', 'green') . card("Despesas $a", money($te), '', 'red') . card('Saldo ' . ($a < (int) date('Y') ? "em 31/12/$a" : 'atual'), money($s), '', 'blue') . '</div>'
         . '<section class="card panel"><div class="panel-head"><h3>Por mês · ' . $a . '</h3></div>' . table_html(['Mês', 'Lançamentos', 'Receitas', 'Despesas', 'Resultado', 'Saldo acumulado'], $body) . '</section>'
         . '<section class="card panel"><div class="panel-head"><h3>Por categoria · ' . $a . '</h3></div>' . table_html(['Categoria', 'Receitas', 'Despesas', 'Resultado'],
@@ -164,7 +164,7 @@ function p_tesoro_archivo($id) {
         $es_img = in_array(strtolower(pathinfo(archivo_nombre($a), PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png'], true);
         $prev = $es_img ? '<a href="' . e($u) . '" target="_blank"><img class="comp-prev" src="' . e($u) . '" alt="Comprovante"></a>' : '<iframe class="comp-pdf" src="' . e($u) . '" title="Comprovante"></iframe>';
         $body = '<div class="full-row">' . $prev . '</div><div class="full-row row-acts"><a class="btn ghost" href="' . e($ud) . '"' . ($priv ? '' : ' target="_blank" download') . '>' . icon('download') . 'Baixar</a>'
-            . ($edit ? '<form method="post" class="inline" onsubmit="return confirm(\'Remover o comprovante deste lançamento?\')">' . csrf_field() . '<input type="hidden" name="accion" value="quitar"><button class="btn ghost danger-text">' . icon('trash') . 'Remover</button></form>' : '') . '</div>';
+            . ($edit ? '<form method="post" class="inline" data-confirm="Remover o comprovante deste lançamento?">' . csrf_field() . '<input type="hidden" name="accion" value="quitar"><button class="btn ghost danger-text">' . icon('trash') . 'Remover</button></form>' : '') . '</div>';
     } else $body = '<p class="muted full-row">Este lançamento não tem comprovante.</p>';
     if ($edit) $body .= '<form method="post" enctype="multipart/form-data" class="full-row comp-up form-grid">' . csrf_field() . '<input type="hidden" name="accion" value="subir">'
         . form_fields_html(['archivo' => f($a ? 'Substituir por' : 'Anexar comprovante', 'file', ['req_new' => 1, 'accept' => ['pdf', 'jpg', 'jpeg', 'png'], 'help' => 'PDF, JPG/JPEG ou PNG. Máximo 10 MB. Pelo celular você pode tirar uma foto.'])], ['archivo'], [])

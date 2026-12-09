@@ -203,8 +203,8 @@ function dd_per($per, $auto) {
 function csv_out($name, array $head, array $rows) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $name . '-' . today() . '.csv"');
-    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, $head, ';');
-    foreach ($rows as $r) fputcsv($o, $r, ';');
+    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, $head, ';', '"', '');
+    foreach ($rows as $r) fputcsv($o, $r, ';', '"', '');
     exit;
 }
 // Badge de grado con su color

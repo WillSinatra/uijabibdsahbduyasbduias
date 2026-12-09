@@ -236,7 +236,10 @@ function p_auditoria_detalle() {
     if ($r['accion'] !== 'borrar' || !$antes) $h .= '<section class="card panel"><div class="panel-head"><h3>Dados registrados</h3></div><div class="sec-body">'
         . (is_array($desp) ? '<ul class="info-list kv-list">' . implode('', array_map(fn($k, $v) => '<li><span class="muted">' . e(audit_campo($r['entidad'], $k)) . '</span><b>' . audit_valor($v, $r['entidad'], $k) . '</b></li>', array_keys($desp), $desp)) . '</ul>' : audit_detail_html($r['detalle']))
         . '</div></section>';
-    $volver = parse_url($_SERVER['HTTP_REFERER'] ?? '', PHP_URL_PATH) === url('sistema/auditoria') ? $_SERVER['HTTP_REFERER'] : url('sistema/auditoria');
+    // Vuelve al listado con los mismos filtros, pero sólo con la ruta y la consulta del Referer (nunca a otro dominio).
+    $ref = (string) ($_SERVER['HTTP_REFERER'] ?? ''); $refQ = (string) parse_url($ref, PHP_URL_QUERY);
+    $volver = parse_url($ref, PHP_URL_PATH) === url('sistema/auditoria') && strcasecmp((string) parse_url($ref, PHP_URL_HOST), (string) parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST)) === 0
+        ? url('sistema/auditoria') . ($refQ !== '' ? '?' . $refQ : '') : url('sistema/auditoria');
     $h .= '<div class="form-actions"><a class="btn ghost" href="' . e($volver) . '">Voltar</a></div></div>';
     render('page', ['title' => 'Evento n.º ' . $r['id'], 'html' => $h, 'actions' => '', 'crumb_trail' => [['sistema/auditoria', 'Auditoria']]]);
 }
@@ -306,7 +309,7 @@ function p_registros() {
     $menu = '<div class="dd-label">Filtros</div>' . dd_range('Filtrar por data', 'f_fecha', $d !== '' || $hh !== '' ? [$d, $hh] : null)
         . dd_filter('Filtrar por nível', 'f_nivel', array_map(fn($x) => $x[0], REGISTRO_NIVELES), get('f_nivel')) . dd_filter('Filtrar por origem', 'f_origen', $origs, get('f_origen'))
         . '<div class="dd-label">Exportar</div><a href="' . e(qsx(['export' => 'csv'])) . '">' . icon('sheet') . 'Exportar CSV</a>'
-        . (can('sistema/registros', 'editar') ? '<div class="dd-label">Manutenção</div><form method="post" onsubmit="return confirm(\'As entradas com mais de 90 dias serão apagadas. Continuar?\')">' . csrf_field() . '<button name="accion" value="limpiar">' . icon('trash') . 'Apagar entradas com mais de 90 dias</button></form>' : '')
+        . (can('sistema/registros', 'editar') ? '<div class="dd-label">Manutenção</div><form method="post" data-confirm="As entradas com mais de 90 dias serão apagadas. Continuar?">' . csrf_field() . '<button name="accion" value="limpiar">' . icon('trash') . 'Apagar entradas com mais de 90 dias</button></form>' : '')
         . dd_per($per, $auto);
     $h = cola_estado_html() . '<div class="cards">' . card('Erros', (string) ($cnt['error'] ?? 0), 'no período', ($cnt['error'] ?? 0) ? 'red' : '') . card('Avisos', (string) ($cnt['aviso'] ?? 0), 'e-mails ou Telegram que não saíram, advertências', ($cnt['aviso'] ?? 0) ? 'amber' : '')
         . card('Informação', (string) ($cnt['info'] ?? 0), 'tarefas diárias e eventos', '') . '</div>'
@@ -355,7 +358,7 @@ function recuperacion_dialog() {
         . '<p class="muted">Guarde-os em um lugar seguro (impressos ou em um gerenciador de senhas). Cada um serve uma única vez para entrar se você não tiver o celular. <b>Não serão mostrados novamente.</b></p>'
         . '<div class="rec-codes">' . implode('', array_map(fn($x) => '<code>' . e($x) . '</code>', $c)) . '</div>'
         . '<textarea id="rec-copy" class="vh" readonly>' . e(cfg('app_name') . " — códigos de recuperação\n" . implode("\n", $c)) . '</textarea>'
-        . '<div class="dlg-actions"><button class="btn ghost" type="button" data-copy="rec-copy">' . icon('copy') . 'Copiar</button><button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Já os guardei</button></div></dialog>';
+        . '<div class="dlg-actions"><button class="btn ghost" type="button" data-copy="rec-copy">' . icon('copy') . 'Copiar</button><button class="btn" type="button" data-cerrar-dialog>Já os guardei</button></div></dialog>';
 }
 
 /* ================= FOTO DE PERFIL ================= */

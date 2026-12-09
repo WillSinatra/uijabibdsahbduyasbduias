@@ -513,7 +513,7 @@ function p_aguila_admin() {
     $tabs = '<div class="tabs">' . implode('', array_map(fn($k, $l) => '<a class="tab' . ((get('vista') ?: 'consumo') === $k ? ' active' : '') . '" href="' . e(url('sistema/aguila-reportes?vista=' . $k . '&mes=' . $mes)) . '">' . $l . '</a>',
         ['consumo', 'reportes'], ['Consumo', 'Reportes' . ($pend ? ' <b class="pill">' . $pend . '</b>' : '')])) . '</div>';
     $meses = ''; for ($i = 0; $i < 12; $i++) { $mm = date('Y-m', strtotime("first day of -$i month")); $meses .= '<option value="' . $mm . '"' . ($mm === $mes ? ' selected' : '') . '>' . MESES[(int) substr($mm, 5)] . ' ' . substr($mm, 0, 4) . '</option>'; }
-    $filtro = '<form method="get" class="toolbar"><input type="hidden" name="vista" value="' . e(get('vista') ?: 'consumo') . '"><label class="inline">Mês <select name="mes" onchange="this.form.submit()">' . $meses . '</select></label></form>';
+    $filtro = '<form method="get" class="toolbar"><input type="hidden" name="vista" value="' . e(get('vista') ?: 'consumo') . '"><label class="inline">Mês <select name="mes" data-envio-auto>' . $meses . '</select></label></form>';
     $out = '<div class="form-wrap">' . $tabs . $filtro;
     if (get('vista') === 'reportes') {
         $rs = rows("SELECT m.*, u.email, hh.apellido, hh.nombres, (SELECT p.texto FROM aguila_mensajes p WHERE p.conversacion_id = m.conversacion_id AND p.id < m.id AND p.rol = 'usuario' ORDER BY p.id DESC LIMIT 1) pregunta

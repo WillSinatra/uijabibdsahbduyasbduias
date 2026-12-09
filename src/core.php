@@ -642,7 +642,15 @@ function fdate($d) { if (!$d) return ''; $t = strtotime($d); return $t ? date('d
 function fdatetime($d) { if (!$d) return ''; $t = strtotime($d); return $t ? date('d/m/Y H:i', $t) : $d; }
 function today() { return date('Y-m-d'); }
 function now() { return date('Y-m-d H:i:s'); }
-function redirect($p) { header('Location: ' . (str_starts_with($p, 'http') ? $p : url($p))); exit; }
+// Sólo redirige dentro del propio sitio: una URL absoluta de otro dominio (o «//dominio», «/\dominio») va al inicio.
+function redirect($p) {
+    $p = (string) $p;
+    if (preg_match('#^https?://#i', $p)) {
+        if (strcasecmp((string) parse_url($p, PHP_URL_HOST), (string) parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST)) !== 0) $p = 'dashboard';
+        else { header('Location: ' . $p); exit; }
+    }
+    header('Location: ' . url(ltrim($p, "/\\ \t"))); exit;
+}
 function is_post() { return $_SERVER['REQUEST_METHOD'] === 'POST'; }
 function post($k, $def = '') { return isset($_POST[$k]) ? (is_string($_POST[$k]) ? trim($_POST[$k]) : $_POST[$k]) : $def; }
 function get($k, $def = '') { return isset($_GET[$k]) ? trim((string) $_GET[$k]) : $def; }
@@ -669,17 +677,55 @@ function cargos_options() {
 }
 
 /* ---------- Sesión, CSRF, flash ---------- */
+// Minutos sin actividad tras los que la sesión se cierra sola (SESION_INACTIVIDAD_MIN en el entorno; 120 por defecto).
+function sesion_inactividad() { return max(5, (int) (getenv('SESION_INACTIVIDAD_MIN') ?: 120)) * 60; }
 function start_session() {
     if (session_status() === PHP_SESSION_NONE) {
-        session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
-        session_name('acacia');
+        $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        ini_set('session.use_strict_mode', '1');   // no acepta identificadores de sesión inventados (fijación de sesión)
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_trans_sid', '0');
+        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+        // Con HTTPS, el prefijo __Host- impide que un subdominio o una conexión sin cifrar fije o lea la cookie.
+        session_name($https ? '__Host-acacia' : 'acacia');
         session_start();
+        // Inactividad: pasado el plazo, la sesión se descarta y hay que volver a entrar.
+        $t = time();
+        if (!empty($_SESSION['uid']) && isset($_SESSION['ult_act']) && $t - (int) $_SESSION['ult_act'] > sesion_inactividad()) {
+            $_SESSION = []; session_regenerate_id(true);
+            $_SESSION['flash'][] = ['err', 'Sua sessão expirou por inatividade. Entre novamente.'];
+        }
+        $_SESSION['ult_act'] = $t;
     }
 }
-function csrf_token() { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
+function csrf_token() { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32)); return $_SESSION['csrf']; }
 function csrf_field() { return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">'; }
 function csrf_check() {
-    if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['_csrf'] ?? '')) { http_response_code(419); exit('Sessão expirada. Volte e recarregue a página.'); }
+    $t = $_POST['_csrf'] ?? '';
+    if (!is_string($t) || empty($_SESSION['csrf']) || !hash_equals($_SESSION['csrf'], $t)) { http_response_code(419); exit('Sessão expirada. Volte e recarregue a página.'); }
+}
+
+// Nonce de la política CSP: los <script> en línea sólo corren si lo llevan.
+function csp_nonce() { static $n = null; return $n ??= base64_encode(random_bytes(18)); }
+// Cabeceras de seguridad de cada respuesta. Las que envía después una ruta en particular (archivos, PDF) las reemplazan.
+function cabeceras_seguridad() {
+    if (headers_sent()) return;
+    header_remove('X-Powered-By');
+    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-" . csp_nonce() . "'; style-src 'self' 'unsafe-inline'; "
+        . "img-src 'self' data: blob: https://img.youtube.com; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; "
+        . "frame-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+        . ($https ? '; upgrade-insecure-requests' : ''));
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: same-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Cross-Origin-Resource-Policy: same-origin');
+    header('X-Permitted-Cross-Domain-Policies: none');
+    // Las páginas tienen datos personales: no quedan en la caché del navegador ni de intermediarios (botón «atrás» tras salir).
+    header('Cache-Control: no-store, max-age=0');
+    if ($https) header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
 function flash($msg, $type = 'ok') { if (!in_array([$type, $msg], $_SESSION['flash'] ?? [], true)) $_SESSION['flash'][] = [$type, $msg]; }
 function take_flashes() { $f = $_SESSION['flash'] ?? []; unset($_SESSION['flash']); return $f; }

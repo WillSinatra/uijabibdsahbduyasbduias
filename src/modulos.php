@@ -248,7 +248,7 @@ function p_convocatorias() {
     $total = count($ts);
     [$per, $page, $pages, $off, $auto] = paginate($total);
     $list = array_slice($ts, $off, $per);
-    $menu = ($edit ? '<div class="dd-label">Ações</div><a href="' . e(url("$path/importar")) . '">' . icon('upload') . 'Importar</a>' : '')
+    $menu = ($edit && empty(crud_defs()[$path]['no_import']) ? '<div class="dd-label">Ações</div><a href="' . e(url("$path/importar")) . '">' . icon('upload') . 'Importar</a>' : '')
         . '<div class="dd-label">Filtros</div>' . dd_range('Filtrar por data', 'f_fecha', $d !== '' || $hh !== '' ? [$d, $hh] : null) . dd_filter('Filtrar por grau', 'f_grado', GRADOS, get('f_grado'))
         . '<div class="dd-label">Exportar</div><a href="' . e(qsx(['export' => 'csv'])) . '">' . icon('sheet') . 'Exportar CSV</a>'
         . '<a href="' . e(url("export/$path/pdf") . '?' . http_build_query(['desde' => $d, 'hasta' => $hh, 'q' => get('q')])) . '">' . icon('file') . 'Exportar PDF</a>' . dd_per($per, $auto);
@@ -267,14 +267,14 @@ function p_convocatorias() {
         if ($t['orden_dia']) $m .= '<button type="button" data-open="dlg-t' . $t['id'] . '">' . icon('info') . 'Ver ordem do dia</button>';
         if ($t['archivo']) $m .= '<a href="' . e(archivo_ver_url('tenidas-convocatorias', $t['id'])) . '" target="_blank">' . icon('download') . 'Baixar convocação</a>';
         if ($edit) $m .= '<a href="' . e(url('tenidas/asistencia?id=' . $t['id'])) . '">' . icon('user-check') . 'Registrar presença</a><a href="' . e(url("$path/{$t['id']}/editar")) . '">' . icon('edit') . 'Editar</a>'
-            . '<form method="post" action="' . e(url("$path/{$t['id']}/borrar")) . '" onsubmit="return confirm(\'Excluir esta convocação? Não é possível desfazer.\')">' . csrf_field()
+            . '<form method="post" action="' . e(url("$path/{$t['id']}/borrar")) . '" data-confirm="Excluir esta convocação? Não é possível desfazer.">' . csrf_field()
             . '<input type="hidden" name="_back" value="' . e($path . ($qs ? "?$qs" : '')) . '"><button class="danger-item">' . icon('trash') . 'Excluir</button></form>';
         $n = fn($v) => '<td class="num">' . (int) $v . '</td>';
         $h .= '<tr' . ($t['fecha'] >= today() ? ' class="next"' : '') . '><td class="c-menu">' . row_menu($m) . '</td><td class="nowrap"><a class="ul" href="' . e(url("$path/{$t['id']}")) . '"><strong>' . e(fdate($t['fecha'])) . '</strong></a></td><td>' . grado_badge($t['grado']) . '</td>'
             . '<td class="nowrap">' . $miaLbl($t['mia']) . '</td>' . $n($t['m']) . $n($t['c']) . $n($t['a']) . $n($t['aus']) . $n($t['tal']) . $n($t['sin'])
             . '<td class="c-ico">' . field_display(['type' => 'file', 'ver_url' => 'archivo/ver/tenidas-convocatorias/{id}'], $t['archivo'], $t) . '</td></tr>';
         if ($t['orden_dia']) $GLOBALS['_dlgs'] = ($GLOBALS['_dlgs'] ?? '') . '<dialog class="dlg" id="dlg-t' . $t['id'] . '"><h3>' . e(($t['tipo'] ?: 'Sessão') . ' · ' . fdate($t['fecha']) . ($t['hora'] ? ' ' . $t['hora'] : '')) . '</h3>'
-            . '<p class="muted">Grau de ' . e(grado($t['grado'])) . '</p><div class="prose-lite">' . nl2br(e($t['orden_dia'])) . '</div><div class="dlg-actions"><button class="btn ghost" type="button" onclick="this.closest(\'dialog\').close()">Fechar</button></div></dialog>';
+            . '<p class="muted">Grau de ' . e(grado($t['grado'])) . '</p><div class="prose-lite">' . nl2br(e($t['orden_dia'])) . '</div><div class="dlg-actions"><button class="btn ghost" type="button" data-cerrar-dialog>Fechar</button></div></dialog>';
     }
     if (!$list) $h .= '<tr><td class="empty-cell" colspan="11">' . empty_state('Não há convocações para esta busca ou filtros', 'calendar') . '</td></tr>';
     $h .= '</tbody></table></div>' . list_foot(count($list), $total, $page, $pages, $per, 'convocações') . '</section>' . ($GLOBALS['_dlgs'] ?? '');
@@ -302,7 +302,7 @@ function p_realizadas() {
     $total = (int) val("SELECT COUNT(*) $from", $p);
     [$per, $page, $pages, $off, $auto] = paginate($total);
     $list = rows("$sel LIMIT $per OFFSET $off", $p);
-    $menu = ($edit ? '<div class="dd-label">Ações</div><a href="' . e(url("$path/importar")) . '">' . icon('upload') . 'Importar</a>' : '')
+    $menu = ($edit && empty(crud_defs()[$path]['no_import']) ? '<div class="dd-label">Ações</div><a href="' . e(url("$path/importar")) . '">' . icon('upload') . 'Importar</a>' : '')
         . '<div class="dd-label">Filtros</div>' . dd_range('Filtrar por data', 'f_fecha', $d !== '' || $hh !== '' ? [$d, $hh] : null) . dd_filter('Filtrar por grau', 'f_grado', GRADOS, get('f_grado'))
         . dd_filter('Filtrar por tipo', 'f_tipo', $tipos, get('f_tipo'))
         . '<div class="dd-label">Exportar</div><a href="' . e(qsx(['export' => 'csv'])) . '">' . icon('sheet') . 'Exportar CSV</a>'
@@ -320,7 +320,7 @@ function p_realizadas() {
             . (can('tenidas/resumen') ? '<a href="' . e(url('tenidas/resumen/' . $t['id'] . '/pdf')) . '">' . icon('file') . 'Resumo de presença (PDF)</a>' : '')
             . ($t['acta_archivo'] ? '<a href="' . e(archivo_ver_url('tenidas-realizadas-acta-archivo', $t['id'])) . '" target="_blank">' . icon('file') . 'Ver ata</a>' : '');
         if ($edit) $m .= '<a href="' . e(url("$path/{$t['id']}/editar")) . '">' . icon('edit') . 'Editar</a>'
-            . '<form method="post" action="' . e(url("$path/{$t['id']}/borrar")) . '" onsubmit="return confirm(\'Excluir esta sessão e sua presença? Não é possível desfazer.\')">' . csrf_field()
+            . '<form method="post" action="' . e(url("$path/{$t['id']}/borrar")) . '" data-confirm="Excluir esta sessão e sua presença? Não é possível desfazer.">' . csrf_field()
             . '<input type="hidden" name="_back" value="' . e($path . ($qs ? "?$qs" : '')) . '"><button class="danger-item">' . icon('trash') . 'Excluir</button></form>';
         $h .= '<tr><td class="c-menu">' . row_menu($m) . '</td><td class="nowrap"><strong>' . e(fdate($t['fecha'])) . '</strong></td><td>' . grado_badge($t['grado']) . '</td>'
             . '<td class="wide">' . e($t['tipo']) . '</td><td class="num">' . (int) $t['asistentes'] . '</td><td class="num">' . (int) $t['visitantes'] . '</td>'
@@ -370,11 +370,11 @@ function p_resumen_tenidas() {
         $cols = '';
         foreach ($gn as $g => $lbl) if (!empty($byG[$g]))
             $cols .= '<div class="res-col"><div class="res-gh"><span class="grado g' . $g . '">' . $lbl . '</span><span class="muted">' . count($byG[$g]) . '</span></div><ul>'
-                . implode('', array_map(fn($x) => '<li><a href="' . e(url('hermanos/hoja-de-vida?id=' . $x['id'])) . '">' . e($x['apellido'] . ', ' . $x['nombres']) . '</a></li>', $byG[$g])) . '</ul></div>';
+                . implode('', array_map(fn($x) => '<li>' . (hoja_link_ok($x['id']) ? '<a href="' . e(url(hoja_url($x['id']))) . '">' . e($x['apellido'] . ', ' . $x['nombres']) . '</a>' : e($x['apellido'] . ', ' . $x['nombres'])) . '</li>', $byG[$g])) . '</ul></div>';
         $h .= '<details class="card res-t"' . ($i === 0 ? ' open' : '') . '><summary><span class="res-chev">' . icon('chevron') . '</span><div class="res-head"><strong>Sessão de ' . e(fdate($t['fecha'])) . '</strong>'
             . '<span>' . grado_badge($t['grado']) . '<span class="muted">' . e(($t['tipo'] ?: 'Sessão') . ' · ' . $n . ' IIr∴') . '</span></span></div>'
-            . '<a class="icon-btn sm" href="' . e(url('tenidas/resumen/' . $t['id'] . '/pdf')) . '" title="Resumo de presença em PDF" onclick="event.stopPropagation()">' . icon('file') . '</a>'
-            . '<a class="icon-btn sm" href="' . e(url('tenidas/libro?id=' . $t['id'])) . '" title="Baixar livro de presença" onclick="event.stopPropagation()">' . icon('download') . '</a></summary>'
+            . '<a class="icon-btn sm" href="' . e(url('tenidas/resumen/' . $t['id'] . '/pdf')) . '" title="Resumo de presença em PDF" data-stop-prop>' . icon('file') . '</a>'
+            . '<a class="icon-btn sm" href="' . e(url('tenidas/libro?id=' . $t['id'])) . '" title="Baixar livro de presença" data-stop-prop>' . icon('download') . '</a></summary>'
             . '<div class="res-body"><div class="res-kv"><small class="muted">Visitantes</small><b>' . (int) $t['visitantes'] . '</b></div>'
             . '<h4>Presentes do Quadro de Obreiros</h4>' . ($cols ? '<div class="res-cols">' . $cols . '</div>' : '<p class="muted">Não foi registrada presença nesta sessão. <a class="ul" href="' . e(url('tenidas/asistencia?id=' . $t['id'])) . '">Registrar</a></p>')
             . (!empty($cer[$t['fecha']]) ? '<h4>Cerimônias</h4><ul class="res-cer">' . implode('', $cer[$t['fecha']]) . '</ul>' : '')
@@ -440,7 +440,7 @@ function p_convocatoria_ver($id) {
 
     $acc = '<a class="btn ghost" href="' . e(url($path)) . '">Voltar</a>';
     if (can('tenidas/resumen')) $acc .= '<a class="btn ghost" href="' . e(url("tenidas/resumen/$id/pdf")) . '">' . icon('file') . 'Resumo em PDF</a>';
-    if ($edit) $acc .= '<form method="post" action="' . e(url("$path/$id/actualizar-todas")) . '" onsubmit="return confirm(\'Os convocados serão recalculados com os Irmãos ativos de grau ' . e(grado($t['grado'])) . ' ou superior. As respostas já dadas são mantidas. Continuar?\')">'
+    if ($edit) $acc .= '<form method="post" action="' . e(url("$path/$id/actualizar-todas")) . '" data-confirm="Os convocados serão recalculados com os Irmãos ativos de grau ' . e(grado($t['grado'])) . ' ou superior. As respostas já dadas são mantidas. Continuar?">'
         . csrf_field() . '<input type="hidden" name="accion" value="actualizar"><button class="btn ghost">' . icon('refresh') . 'Atualizar convocados</button></form>'
         . '<a class="btn ghost" href="' . e(url('tenidas/asistencia?id=' . $id)) . '">' . icon('user-check') . 'Registrar presença</a>'
         . '<a class="btn" href="' . e(url("$path/$id/editar")) . '">' . icon('edit') . 'Editar</a>';

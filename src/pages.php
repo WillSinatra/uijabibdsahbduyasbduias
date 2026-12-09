@@ -10,6 +10,8 @@ function p_login() {
         csrf_check();
         if (post('accion') === 'cancelar') { unset($_SESSION['totp_uid'], $_SESSION['totp_t'], $_SESSION['totp_n']); redirect('login'); }
         if ($pend && post('codigo') !== '') {
+            $em = (string) ($_SESSION['login_email'] ?? '');
+            if (login_bloqueado($em)) { unset($_SESSION['totp_uid'], $_SESSION['totp_t'], $_SESSION['totp_n']); flash('Tentativas demais. Aguarde alguns minutos e entre novamente.', 'err'); redirect('login'); }
             $u = row('SELECT * FROM usuarios WHERE id = ? AND activo = 1', [$pend]);
             if ($u && totp_verify($u['totp_secret'], post('codigo'))) { unset($_SESSION['totp_n']); login_as($u['id'], true); redirect('dashboard'); }
             // Código de recuperación (si perdió el teléfono): sirve una sola vez.
@@ -20,6 +22,7 @@ function p_login() {
                 redirect('perfil?tab=2fa');
             }
             $_SESSION['totp_n'] = ($_SESSION['totp_n'] ?? 0) + 1;
+            login_fallo($em); // también cuenta para el bloqueo por correo y dirección: una sesión nueva no reinicia el contador
             audit('login_fallido', 'usuarios', $pend, 'código de dois fatores incorreto');
             if ($_SESSION['totp_n'] >= 5) { unset($_SESSION['totp_uid'], $_SESSION['totp_t'], $_SESSION['totp_n']); flash('Códigos incorretos demais. Entre novamente.', 'err'); redirect('login'); }
             flash('O código não está correto.', 'err'); redirect('login');
@@ -27,7 +30,10 @@ function p_login() {
         $r = attempt_login(post('email'), post('password'));
         if ($r === true) redirect('dashboard');
         if ($r === 'totp') redirect('login');
-        flash('E-mail ou senha incorretos.', 'err');
+        if ($r === 'bloqueado') {
+            $min = max(1, (int) ceil(login_bloqueado(post('email')) / 60));
+            flash("Tentativas de acesso demais. Por segurança, aguarde $min minuto" . ($min > 1 ? 's' : '') . ' e tente novamente.', 'err');
+        } else flash('E-mail ou senha incorretos.', 'err');
     }
     render('login', ['title' => 'Entrar', 'totp' => (bool) $pend]);
 }
@@ -173,7 +179,7 @@ function p_logia_informacion($editar = false) {
     if ($canEdit) {
         $body .= '<div class="logo-acts"><form method="post" enctype="multipart/form-data">' . csrf_field() . '<input type="hidden" name="accion" value="logo">'
             . '<label class="btn ghost sm">' . ($logo ? 'Alterar logo' : 'Enviar logo') . '<input type="file" class="vh" name="logo" accept=".png,.jpg,.jpeg,.webp" data-autosubmit-file></label></form>'
-            . ($logo ? '<form method="post" onsubmit="return confirm(\'Remover o logo da Oficina?\')">' . csrf_field() . '<input type="hidden" name="accion" value="quitar_logo"><button class="btn ghost sm danger-text">Remover logo</button></form>' : '')
+            . ($logo ? '<form method="post" data-confirm="Remover o logo da Oficina?">' . csrf_field() . '<input type="hidden" name="accion" value="quitar_logo"><button class="btn ghost sm danger-text">Remover logo</button></form>' : '')
             . '</div><small class="help">PNG, JPG/JPEG ou WebP · mínimo 200×200 · máx. 5 MB</small>';
     }
     $h = '<div class="form-wrap info-wrap">' . form_section('Logo da Oficina', $body . '</div>', '', '', false);
@@ -231,11 +237,11 @@ function p_logia_calendario() {
     $anual = [];
     $hn = fn($x) => 'H∴ ' . mb_strtoupper($x['apellido']) . ', ' . $x['nombres'];
     foreach (rows("SELECT id, apellido, nombres, nacimiento, fecha_iniciacion FROM hermanos WHERE estado = 'activo'") as $x) {
-        if ($x['nacimiento']) $anual[substr($x['nacimiento'], 5, 5)][] = [(int) substr($x['nacimiento'], 0, 4), 'Aniversário ' . $hn($x), 'cumple', 'hermanos/hoja-de-vida?id=' . $x['id']];
-        if ($x['fecha_iniciacion']) $anual[substr($x['fecha_iniciacion'], 5, 5)][] = [(int) substr($x['fecha_iniciacion'], 0, 4), 'Aniversário de Iniciação ' . $hn($x), 'inic', 'hermanos/hoja-de-vida?id=' . $x['id']];
+        if ($x['nacimiento']) $anual[substr($x['nacimiento'], 5, 5)][] = [(int) substr($x['nacimiento'], 0, 4), 'Aniversário ' . $hn($x), 'cumple', hoja_url($x['id'])];
+        if ($x['fecha_iniciacion']) $anual[substr($x['fecha_iniciacion'], 5, 5)][] = [(int) substr($x['fecha_iniciacion'], 0, 4), 'Aniversário de Iniciação ' . $hn($x), 'inic', hoja_url($x['id'])];
     }
     foreach (rows("SELECT h.id, h.apellido, h.nombres, MAX(a.fecha) fecha FROM hermanos h JOIN actividad a ON a.hermano_id = h.id AND a.estado = 'fallecido' WHERE h.estado = 'fallecido' GROUP BY h.id, h.apellido, h.nombres") as $x)
-        if ($x['fecha']) $anual[substr($x['fecha'], 5, 5)][] = [(int) substr($x['fecha'], 0, 4), 'Aniversário da Passagem ao O∴ E∴ ' . $hn($x), 'oe', 'hermanos/hoja-de-vida?id=' . $x['id']];
+        if ($x['fecha']) $anual[substr($x['fecha'], 5, 5)][] = [(int) substr($x['fecha'], 0, 4), 'Aniversário da Passagem ao O∴ E∴ ' . $hn($x), 'oe', hoja_url($x['id'])];
     foreach (rows('SELECT id, fecha, descripcion FROM hechos WHERE recordatorio = 1') as $x) {
         $txt = trim(preg_split('/\R/', (string) $x['descripcion'])[0]);
         if ($x['fecha']) $anual[substr($x['fecha'], 5, 5)][] = [(int) substr($x['fecha'], 0, 4), mb_strlen($txt) > 70 ? mb_substr($txt, 0, 70) . '…' : $txt, 'efem', can('logia/hechos-relevantes') ? 'logia/hechos-relevantes?f_recordatorio=1' : ''];
@@ -395,7 +401,7 @@ function p_logia_balance() {
     $stat = fn($l, $v) => '<div class="info-item"><div class="info-lbl">' . e($l) . '</div><div class="info-val">' . $cell($v) . '</div></div>';
     // Armado: selector de período, secciones e índice lateral.
     $opts = ''; foreach ($ps as $k => $x) $opts .= '<option value="' . e($k) . '"' . ((string) $k === $sel ? ' selected' : '') . '>' . e($x['nombre'] . ' (' . fdate($x['desde']) . ' a ' . fdate($x['hasta']) . ')') . '</option>';
-    $h = '<div class="bal-top"><form method="get"><label class="lbl" for="bal-p">Ano</label><select id="bal-p" name="p" onchange="this.form.submit()">' . $opts . '</select></form>'
+    $h = '<div class="bal-top"><form method="get"><label class="lbl" for="bal-p">Ano</label><select id="bal-p" name="p" data-envio-auto>' . $opts . '</select></form>'
         . '<a class="btn ghost" href="' . e(url('logia/balance-anual/pdf?anio=' . urlencode($sel))) . '">' . icon('download') . 'Baixar PDF</a>'
         . (can('logia/balance-oficial') ? ' <a class="btn ghost" href="' . e(url('logia/balance-anual/pdf?oficial=1&anio=' . urlencode($sel))) . '" title="Com as assinaturas digitalizadas do Venerável Mestre e do Secretário">' . icon('edit') . 'PDF oficial com assinaturas</a>' : '') . '</div>'
         . '<p class="muted bal-period">Período ' . e(fdate($d)) . ' a ' . e(fdate($hh)) . '</p><div class="form-wrap with-toc bal"><div class="form-main">';
@@ -436,8 +442,8 @@ function p_cuadro_logico() {
         audit('exportar', 'cuadro-logico');
         header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="cuadro-logico-' . $hoy . '.csv"');
         $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
-        fputcsv($out, ['Matrícula', 'Grau', 'Sobrenome', 'Nomes', 'Cargo', 'Telefone', 'E-mail', 'Endereço', 'Situação'], ';');
-        foreach ($hs as $x) fputcsv($out, [$x['matricula'], grado($x['grado']), $x['apellido'], $x['nombres'], $cargo[$x['id']][0] ?? 'Sem cargo', $x['telefono'], $x['email'], $x['direccion'], estados_hermano()[$x['estado']] ?? $x['estado']], ';');
+        fputcsv($out, ['Matrícula', 'Grau', 'Sobrenome', 'Nomes', 'Cargo', 'Telefone', 'E-mail', 'Endereço', 'Situação'], ';', '"', '');
+        foreach ($hs as $x) fputcsv($out, [$x['matricula'], grado($x['grado']), $x['apellido'], $x['nombres'], $cargo[$x['id']][0] ?? 'Sem cargo', $x['telefono'], $x['email'], $x['direccion'], estados_hermano()[$x['estado']] ?? $x['estado']], ';', '"', '');
         exit;
     }
 
@@ -471,7 +477,7 @@ function p_cuadro_logico() {
                     : '<span class="icon-btn sm off" title="Sem usuário no sistema">' . icon('user-x') . '</span>';
         $map = $x['direccion'] ? '<a class="icon-btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' . rawurlencode($x['direccion']) . '" title="' . e($x['direccion']) . '">' . icon('pin') . '</a>'
                                : '<span class="icon-btn sm off" title="Sem endereço cadastrado">' . icon('pin') . '</span>';
-        $menu = '<a href="' . e(url('hermanos/hoja-de-vida?id=' . $id)) . '">' . icon('user') . 'Histórico maçônico</a>'
+        $menu = (hoja_link_ok($id) ? '<a href="' . e(url(hoja_url($id))) . '">' . icon('user') . 'Histórico maçônico</a>' : '')
             . ($editar ? '<a href="' . e(url("hermanos/padron/$id/editar")) . '">' . icon('edit') . 'Editar dados</a>' : '')
             . ($uid ? '<a href="' . e(url('mensajeria?para=' . $uid)) . '">' . icon('message') . 'Enviar mensagem</a>' : '')
             . ($x['email'] ? '<a href="mailto:' . e($x['email']) . '">' . icon('mail') . 'Enviar e-mail</a>' : '');
@@ -480,7 +486,7 @@ function p_cuadro_logico() {
             . '<td class="c-menu"><details class="dd"><summary class="icon-btn sm" title="Ações">' . icon('dots') . '</summary><div class="dd-menu">' . $menu . '</div></details></td>'
             . '<td class="num" data-v="' . e(str_pad((string) $x['matricula'], 12, '0', STR_PAD_LEFT)) . '">' . e($x['matricula'] ?: '—') . '</td>'
             . '<td data-v="' . (int) $x['grado'] . '"><span class="grado ' . $gradoCls[(int) $x['grado']] . '">' . e(grado($x['grado'])) . '</span></td>'
-            . '<td data-v="' . e(mb_strtolower($nom)) . '"><div class="who-cell">' . $foto . '<div><a class="h-name" href="' . e(url('hermanos/hoja-de-vida?id=' . $id)) . '">' . e($nom) . '</a>'
+            . '<td data-v="' . e(mb_strtolower($nom)) . '"><div class="who-cell">' . $foto . '<div>' . (hoja_link_ok($id) ? '<a class="h-name" href="' . e(url(hoja_url($id))) . '">' . e($nom) . '</a>' : '<span class="h-name">' . e($nom) . '</span>')
                 . ($tags ? '<div class="tags">' . implode('', array_map(fn($t) => '<span>' . e($t) . '</span>', $tags)) . '</div>' : '') . '</div></div></td>'
             . '<td data-v="' . sprintf('%03d', $cargo[$id][1] ?? 999) . '">' . e($cargo[$id][0] ?? 'Sem cargo') . '</td>'
             . '<td data-v="' . e($tel) . '">' . ($tel ? '<a class="ul" href="tel:' . e($tel) . '">' . e($x['telefono']) . '</a>' : '<span class="muted">—</span>') . '</td>'
@@ -504,7 +510,7 @@ function p_cuadro_logico() {
         . '<details class="dd-sub"><summary>' . icon('filter') . '<span>Filtrar por grau<small>' . e($gradoLbl) . '</small></span>' . icon('chevron', 'chev') . '</summary><div class="dd-subm">' . $gradoItems . '</div></details>'
         . '<div class="dd-label">Exportar</div>'
         . '<a href="' . e($qs(['export' => 'csv'])) . '">' . icon('sheet') . 'Exportar CSV</a>'
-        . '<button type="button" onclick="window.print()">' . icon('file') . 'Exportar PDF</button>'
+        . '<button type="button" data-imprimir>' . icon('file') . 'Exportar PDF</button>'
         . '</div></details>';
 
     $mails = array_values(array_filter(array_column($hs, 'email')));
@@ -544,7 +550,7 @@ function p_cuadro_importar() {
         $lines = preg_split('/\r\n|\r|\n/', trim($txt));
         $sep = substr_count($lines[0] ?? '', ';') >= substr_count($lines[0] ?? '', ',') ? ';' : ',';
         $norm = fn($s) => strtolower(strtr(trim($s), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'Á' => 'a', 'É' => 'e', 'Í' => 'i', 'Ó' => 'o', 'Ú' => 'u']));
-        $head = array_map($norm, str_getcsv(array_shift($lines), $sep));
+        $head = array_map($norm, str_getcsv(array_shift($lines), $sep, '"', ''));
         $alias = ['e-mail' => 'email', 'telefono' => 'telefono', 'fecha de nacimiento' => 'nacimiento', 'direccion' => 'direccion', 'profesion' => 'profesion', 'matricula' => 'matricula',
             'sobrenome' => 'apellido', 'nomes' => 'nombres', 'nome' => 'nombres', 'grau' => 'grado', 'telefone' => 'telefono', 'data de nascimento' => 'nacimiento', 'endereco' => 'direccion', 'endereço' => 'direccion', 'profissao' => 'profesion', 'profissão' => 'profesion', 'documento' => 'dni'];
         $head = array_map(fn($x) => $alias[$x] ?? $x, $head);
@@ -553,7 +559,7 @@ function p_cuadro_importar() {
         $ok = 0; $skip = 0;
         foreach ($lines as $ln) {
             if (trim($ln) === '') continue;
-            $v = str_getcsv($ln, $sep); $r = [];
+            $v = str_getcsv($ln, $sep, '"', ''); $r = [];
             foreach ($head as $i => $k) if (in_array($k, $cols, true)) $r[$k] = trim($v[$i] ?? '');
             if (($r['apellido'] ?? '') === '' || ($r['nombres'] ?? '') === '') { $skip++; continue; }
             if (!empty($r['matricula']) && val('SELECT COUNT(*) FROM hermanos WHERE matricula = ?', [$r['matricula']])) { $skip++; continue; }
@@ -599,7 +605,7 @@ function p_hoja_de_vida() {
     usort($tl, fn($a, $b) => strcmp((string) $b[0], (string) $a[0]));
     $h .= '<h2 class="section-title">Trajetória</h2>' . table_html(['Data', 'Tipo', 'Detalhe'], array_map(fn($r) => [e(fdate($r[0])), badge($r[1]), e($r[2])], $tl), 'Sem antecedentes cadastrados.');
     if ($x['notas'] && can('hermanos/padron', 'editar')) $h .= '<div class="card"><h3>Notas internas</h3><p>' . nl2br(e($x['notas'])) . '</p></div>';
-    page('Histórico maçônico', $h, $sel . (can('hermanos/padron', 'editar') ? btn('Editar dados', "hermanos/padron/$id/editar") : '') . '<button class="btn ghost" onclick="window.print()">Imprimir</button>');
+    page('Histórico maçônico', $h, $sel . (can('hermanos/padron', 'editar') ? btn('Editar dados', "hermanos/padron/$id/editar") : '') . '<button class="btn ghost" data-imprimir>Imprimir</button>');
 }
 
 function p_eleccion() {
@@ -668,10 +674,10 @@ function p_eleccion() {
         $h .= '<form method="post" class="card form">' . csrf_field() . '<input type="hidden" name="accion" value="candidato"><h3>Adicionar candidato</h3><div class="form-grid">'
             . '<label><span>Cargo</span>' . select_html('cargo_id', cargos_options(), '', 'required') . '</label><label><span>Irmão</span>' . select_html('hermano_id', hermanos_options(true), '', 'required') . '</label></div>'
             . '<div class="form-actions"><button class="btn">Adicionar</button></div></form>'
-            . '<form method="post" onsubmit="return confirm(\'Encerrar a votação?\')">' . csrf_field() . '<input type="hidden" name="accion" value="cerrar"><button class="btn danger">Encerrar votação</button></form>';
+            . '<form method="post" data-confirm="Encerrar a votação?">' . csrf_field() . '<input type="hidden" name="accion" value="cerrar"><button class="btn danger">Encerrar votação</button></form>';
     }
     if ($edit && $el['estado'] === 'cerrada') {
-        $h .= '<form method="post" class="card form" onsubmit="return confirm(\'Os cargos serão atribuídos aos mais votados. Continuar?\')">' . csrf_field() . '<input type="hidden" name="accion" value="proclamar"><h3>Proclamar eleitos</h3>'
+        $h .= '<form method="post" class="card form" data-confirm="Os cargos serão atribuídos aos mais votados. Continuar?">' . csrf_field() . '<input type="hidden" name="accion" value="proclamar"><h3>Proclamar eleitos</h3>'
             . '<label><span>Assumem a partir de</span><input type="date" name="desde" value="' . today() . '"></label><div class="form-actions"><button class="btn">Atribuir cargos</button></div></form>';
     }
     page('Eleição: ' . $el['titulo'], $h, btn('← Eleições', 'hermanos/elecciones', 'ghost'));
@@ -703,13 +709,13 @@ function p_eleccion_resultados($el) {
     $h .= form_section('Resultados', table_html(['Cargo', 'Irmão eleito', 'Resultado'], $body, 'Ainda não há cargos cadastrados.'), '', '', false);
     if ($el['acta_archivo']) $h .= form_section('Arquivos anexos', '<a class="btn ghost" href="' . e(archivo_ver_url('hermanos-elecciones-acta-archivo', $el['id'])) . '" target="_blank">' . icon('download') . 'Ata da eleição</a>', '', '', false);
     if ($edit && $el['estado'] === 'borrador') {
-        $h .= '<form method="post" class="card panel form-sec" onsubmit="return confirm(\'Os cargos vigentes serão encerrados e atribuídos aos Irmãos eleitos. Confirmar a eleição?\')">' . csrf_field()
+        $h .= '<form method="post" class="card panel form-sec" data-confirm="Os cargos vigentes serão encerrados e atribuídos aos Irmãos eleitos. Confirmar a eleição?">' . csrf_field()
             . '<input type="hidden" name="accion" value="confirmar"><div class="panel-head"><h3>Confirmar eleição</h3></div><div class="sec-body"><p class="muted">Ao confirmar, cada Irmão eleito assume seu cargo e termina o mandato de quem o ocupava. Depois não é mais possível editar.</p>'
             . '<div class="form-grid sec-body-inline"><div class="fld w3"><label class="lbl" for="f-desde">Assumem a partir de</label><input id="f-desde" type="date" name="desde" value="' . e($el['fecha']) . '" required></div></div></div></form>';
     }
     $h .= '<div class="form-actions"><a class="btn ghost" href="' . e(url('hermanos/elecciones')) . '">Voltar</a>'
         . ($edit && $el['estado'] === 'borrador' ? '<a class="btn ghost" href="' . e(url("hermanos/elecciones/$id/editar")) . '">' . icon('edit') . 'Continuar rascunho</a>'
-            . '<button class="btn" form="" onclick="this.closest(\'.form-wrap\').querySelector(\'form.form-sec\').requestSubmit()">' . icon('check') . 'Confirmar eleição</button>' : '') . '</div></div>';
+            . '<button class="btn" form="" data-enviar-form-sec>' . icon('check') . 'Confirmar eleição</button>' : '') . '</div></div>';
     render('page', ['title' => $el['titulo'] ?: 'Eleição', 'html' => $h, 'actions' => '', 'crumb_trail' => [['hermanos/elecciones', 'Eleições']]]);
 }
 
@@ -746,7 +752,7 @@ function p_asistencia() {
     }
     $h .= '</tbody></table></div>';
     if ($edit) $h .= '<div class="card form"><label class="full"><span>Ata / resumo da sessão</span><textarea name="acta" rows="4">' . e($t['acta']) . '</textarea></label><div class="form-actions">'
-        . '<button type="button" class="btn ghost" onclick="document.querySelectorAll(\'input[value=presente]\').forEach(r=>r.checked=true)">Todos presentes</button><button class="btn">Salvar presença</button></div></div>';
+        . '<button type="button" class="btn ghost" data-marcar-presentes>Todos presentes</button><button class="btn">Salvar presença</button></div></div>';
     $h .= '</form>';
     page('Presença na sessão', $h, btn('← Voltar', $t['estado'] === 'realizada' ? 'tenidas/realizadas' : 'tenidas/convocatorias', 'ghost'));
 }
@@ -830,7 +836,7 @@ function p_tesoreria_admin() {
             . '<label><span>Irmão</span>' . select_html('hermano_id', hermanos_options(), get('h'), 'required') . '</label>'
             . '<label><span>Valor</span><input type="number" step="0.01" name="monto" required></label><label><span>Data</span><input type="date" name="fecha" value="' . today() . '"></label>'
             . '<label><span>Descrição</span><input name="concepto" placeholder="Mensalidades out-nov"></label><label><span>Comprovante</span><input name="comprobante"></label><button class="btn">Registrar pagamento</button></form>'
-            . '<form method="post" class="card form" onsubmit="return confirm(\'Será enviado um e-mail a cada Irmão ativo com saldo devedor. Continuar?\')">' . csrf_field() . '<input type="hidden" name="accion" value="recordatorio"><h3>Lembrete de mensalidades</h3>'
+            . '<form method="post" class="card form" data-confirm="Será enviado um e-mail a cada Irmão ativo com saldo devedor. Continuar?">' . csrf_field() . '<input type="hidden" name="accion" value="recordatorio"><h3>Lembrete de mensalidades</h3>'
             . '<p class="muted small">Envia por e-mail o saldo pendente a cada Irmão ativo com dívida. O texto é editado em <a class="ul" href="' . e(url('sistema/avisos-correo?t=recordatorio_cuota')) . '">Modelos de e-mail</a>.</p><button class="btn ghost">' . icon('send') . 'Enviar lembrete</button></form>';
         $h .= '<form method="post" class="card form">' . csrf_field() . '<input type="hidden" name="accion" value="generar"><h3>Gerar mensalidades do mês</h3><p class="muted small">Cria a mensalidade para todos os irmãos ativos (não duplica).</p>'
             . '<label><span>Período</span><input type="month" name="periodo" value="' . date('Y-m') . '" required></label><label><span>Valor (vazio = vigente)</span><input type="number" step="0.01" name="monto"></label><button class="btn">Gerar</button></form>';
@@ -852,7 +858,7 @@ function p_tesoreria_admin() {
         . table_html(['Irmão', 'Situação', 'Saldo', ''], $body, 'Ninguém deve nada. ✨');
     $pg = rows('SELECT * FROM pagos ORDER BY fecha DESC, id DESC LIMIT 15');
     $h .= '<h2 class="section-title">Últimos pagamentos</h2>' . table_html(['Data', 'Irmão', 'Descrição', 'Valor', ''], array_map(fn($p) => [e(fdate($p['fecha'])), e(hermano_nombre($p['hermano_id'])), e($p['concepto']), money($p['monto']),
-        $edit ? '<form method="post" onsubmit="return confirm(\'Anular este pagamento? A receita no Tesouro também será excluída.\')">' . csrf_field() . '<input type="hidden" name="accion" value="anular_pago"><input type="hidden" name="id" value="' . $p['id'] . '"><button class="link danger">Anular</button></form>' : ''], $pg));
+        $edit ? '<form method="post" data-confirm="Anular este pagamento? A receita no Tesouro também será excluída.">' . csrf_field() . '<input type="hidden" name="accion" value="anular_pago"><input type="hidden" name="id" value="' . $p['id'] . '"><button class="link danger">Anular</button></form>' : ''], $pg));
     page('Mensalidades e pagamentos', $h);
 }
 

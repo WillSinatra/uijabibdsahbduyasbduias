@@ -60,7 +60,7 @@ function p_admisiones() {
     $info = '<li><span>Candidatos</span><b>' . array_sum($porEst) . '</b></li>';
     foreach ($ests as $e) $info .= '<li><span>' . estado_badge('sit_admision', $e) . '</span><b>' . ($porEst[$e] ?? 0) . '</b></li>';
     $info .= '<li><span>Sindicâncias pendentes</span><b>' . (int) val("SELECT COUNT(*) FROM admision_aplomos ap JOIN admisiones a ON a.id = ap.admision_id WHERE ap.estado <> 'Realizada'") . '</b></li>';
-    $menu = ($edit ? '<div class="dd-label">Ações</div><a href="' . e(url('secretaria/admisiones/importar')) . '">' . icon('upload') . 'Importar</a>' : '')
+    $menu = ($edit && empty(crud_defs()['secretaria/admisiones']['no_import']) ? '<div class="dd-label">Ações</div><a href="' . e(url('secretaria/admisiones/importar')) . '">' . icon('upload') . 'Importar</a>' : '')
         . '<div class="dd-label">Filtros</div>' . dd_filter('Filtrar por estado', 'f_estado', $ests, get('f_estado')) . dd_range('Filtrar por data de solicitação', 'f_fecha', $d !== '' || $hh !== '' ? [$d, $hh] : null)
         . '<div class="dd-label">Exportar</div><a href="' . e(qsx(['export' => 'csv'])) . '">' . icon('sheet') . 'Exportar CSV</a>' . dd_per($per, $auto);
     $h = '<section class="card panel cl"><div class="cl-bar">' . search_box('Buscar candidatos…') . '<div class="spacer"></div>'
@@ -75,7 +75,7 @@ function p_admisiones() {
         if ($edit) $m .= '<a href="' . e(url("secretaria/admisiones/{$r['id']}/editar")) . '">' . icon('edit') . 'Editar</a><a href="' . e(url('secretaria/admisiones/proceso?id=' . $r['id'])) . '">' . icon('clipboard') . 'Sindicâncias e votações</a>'
             . ($r['estado'] !== 'Iniciado' ? '<a href="' . e(url('secretaria/iniciar?id=' . $r['id'])) . '">' . icon('user-check') . 'Passar ao cadastro</a>' : '');
         if ($r['archivo']) $m .= '<a href="' . e(archivo_ver_url('secretaria-admisiones', $r['id'])) . '" target="_blank">' . icon('file') . 'Ver solicitação</a>';
-        if ($edit) $m .= '<form method="post" action="' . e(url("secretaria/admisiones/{$r['id']}/borrar")) . '" onsubmit="return confirm(\'Excluir este candidato e suas sindicâncias? Não é possível desfazer.\')">' . csrf_field() . $qsHidden . '<button class="danger-item">' . icon('trash') . 'Excluir</button></form>';
+        if ($edit) $m .= '<form method="post" action="' . e(url("secretaria/admisiones/{$r['id']}/borrar")) . '" data-confirm="Excluir este candidato e suas sindicâncias? Não é possível desfazer.">' . csrf_field() . $qsHidden . '<button class="danger-item">' . icon('trash') . 'Excluir</button></form>';
         $ap = '';
         foreach ($apl[$r['id']] ?? [] as $a) $ap .= '<div class="proc-line"><b>Sindicância ' . (int) $a['numero'] . '</b><span class="muted">' . ($a['fecha'] ? e(fdate($a['fecha'])) : 'Sem data') . '</span><span class="st-badge ' . (APLOMO_ESTADOS[$a['estado']] ?? 'soft-gray') . '">' . e($a['estado']) . '</span></div>'
             . '<div class="proc-sub">' . ($a['hermano_id'] ? '<span class="muted small">' . e(hermano_nombre($a['hermano_id'])) . '</span>' : '') . '<span class="st-badge ' . (APLOMO_OPINIONES[$a['opinion']] ?? 'soft-gray') . '">' . e($a['opinion'] ?: 'Sem parecer registrado') . '</span></div>';
@@ -86,7 +86,7 @@ function p_admisiones() {
     }
     if (!$list) $h .= '<tr><td class="empty-cell" colspan="7">' . empty_state(get('q') || $chips ? 'Não há candidatos para esta busca ou filtros' : 'Ainda não há candidatos', 'user-plus') . '</td></tr>';
     $h .= '</tbody></table></div>' . list_foot(count($list), $total, $page, $pages, $per, 'candidatos') . '</section>'
-        . '<dialog class="dlg" id="dlg-info"><h3>Informações</h3><ul class="info-list">' . $info . '</ul><div class="dlg-actions"><button class="btn" type="button" onclick="this.closest(\'dialog\').close()">Fechar</button></div></dialog>';
+        . '<dialog class="dlg" id="dlg-info"><h3>Informações</h3><ul class="info-list">' . $info . '</ul><div class="dlg-actions"><button class="btn" type="button" data-cerrar-dialog>Fechar</button></div></dialog>';
     page('Admissões', $h);
 }
 
@@ -135,12 +135,12 @@ function p_admision_proceso() {
             . '<label><span>Sindicante</span>' . $opt('hermano_id', $maestros, $r['hermano_id']) . '</label><label><span>Data</span><input type="date" name="fecha" value="' . e($r['fecha']) . '"></label>'
             . '<label><span>Estado</span>' . select_html('estado', array_combine(array_keys(APLOMO_ESTADOS), array_keys(APLOMO_ESTADOS)), $r['estado'], '', false) . '</label>'
             . '<label><span>Parecer</span>' . select_html('opinion', array_combine(array_keys(APLOMO_OPINIONES), array_keys(APLOMO_OPINIONES)), $r['opinion'], '') . '</label>'
-            . '<div class="proc-act"><button class="btn" name="accion" value="save_aplomo">' . icon('save') . 'Salvar</button><button class="icon-btn sm bordered" name="accion" value="del_aplomo" title="Excluir" onclick="return confirm(\'Excluir esta sindicância?\')">' . icon('trash') . '</button></div>');
+            . '<div class="proc-act"><button class="btn" name="accion" value="save_aplomo">' . icon('save') . 'Salvar</button><button class="icon-btn sm bordered" name="accion" value="del_aplomo" title="Excluir" data-confirm="Excluir esta sindicância?">' . icon('trash') . '</button></div>');
     $vo = '';
     foreach (rows('SELECT * FROM admision_votaciones WHERE admision_id = ? ORDER BY numero', [$a['id']]) as $r)
         $vo .= $form('save_votacion', $r['id'], '<b class="proc-n">Votação ' . (int) $r['numero'] . '</b><label><span>Data</span><input type="date" name="fecha" value="' . e($r['fecha']) . '"></label>'
             . '<label><span>Resultado</span>' . select_html('resultado', array_combine(array_keys(VOTACION_RESULTADOS), array_keys(VOTACION_RESULTADOS)), $r['resultado'], '') . '</label>'
-            . '<div class="proc-act"><button class="btn" name="accion" value="save_votacion">' . icon('save') . 'Salvar</button><button class="icon-btn sm bordered" name="accion" value="del_votacion" title="Excluir" onclick="return confirm(\'Excluir esta votação?\')">' . icon('trash') . '</button></div>');
+            . '<div class="proc-act"><button class="btn" name="accion" value="save_votacion">' . icon('save') . 'Salvar</button><button class="icon-btn sm bordered" name="accion" value="del_votacion" title="Excluir" data-confirm="Excluir esta votação?">' . icon('trash') . '</button></div>');
     $add = fn($acc, $label) => '<form method="post">' . csrf_field() . '<button class="btn ghost" name="accion" value="' . $acc . '">' . icon('plus') . $label . '</button></form>';
     $h = '<div class="form-wrap">' . $hdr
         . '<section class="card panel form-sec"><div class="panel-head"><h3>' . icon('user-check') . 'Sindicâncias</h3>' . $add('add_aplomo', 'Adicionar sindicância') . '</div><div class="sec-body proc-list">'

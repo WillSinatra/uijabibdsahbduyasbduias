@@ -103,18 +103,64 @@ function require_perm($modulo, $accion = 'ver') {
 }
 function require_login() { if (!user()) redirect('login'); }
 
-// Devuelve false (datos incorrectos), 'totp' (falta el código de 2 pasos) o true (sesión iniciada).
+/* ---------- Freno contra ataques de fuerza bruta en el ingreso ---------- */
+// IP real del visitante. Detrás de un proxy (Render), REMOTE_ADDR es el proxy: se toma la última dirección pública de
+// X-Forwarded-For, la que agregó el proxy de confianza (las anteriores las puede inventar el visitante).
+function cliente_ip() {
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $publica = fn($x) => (bool) filter_var($x, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    if (!$publica($ip) && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        foreach (array_reverse(array_map('trim', explode(',', (string) $_SERVER['HTTP_X_FORWARDED_FOR']))) as $x) if ($publica($x)) return $x;
+    }
+    return $ip;
+}
+// Límites: 5 fallos por correo y dirección en 15 minutos, 30 por dirección en 15 minutos, 50 por correo en una hora.
+const LOGIN_LIMITES = [['ei', 900, 5], ['ip', 900, 30], ['e', 3600, 50]];
+function login_intentos_tabla() {
+    static $ok = false;
+    if (!$ok) { q('CREATE TABLE IF NOT EXISTS login_intentos (clave VARCHAR(64) NOT NULL, t INTEGER NOT NULL)'); $ok = true; }
+}
+function login_claves($email) {
+    $e = mb_strtolower(trim((string) $email)); $ip = cliente_ip();
+    // Se guarda un resumen (hash): la tabla no conserva correos ni direcciones.
+    return ['ei' => hash('sha256', "ei|$e|$ip"), 'ip' => hash('sha256', "ip|$ip"), 'e' => hash('sha256', "e|$e")];
+}
+// Segundos que faltan para poder intentar de nuevo (0 = puede intentar).
+function login_bloqueado($email) {
+    login_intentos_tabla(); $k = login_claves($email); $t = time(); $espera = 0;
+    foreach (LOGIN_LIMITES as [$tipo, $ventana, $max]) {
+        $ts = array_map('intval', array_column(rows('SELECT t FROM login_intentos WHERE clave = ? AND t > ? ORDER BY t DESC LIMIT ' . (int) $max, [$k[$tipo], $t - $ventana]), 't'));
+        if (count($ts) >= $max) $espera = max($espera, min($ts) + $ventana - $t);
+    }
+    return max(0, $espera);
+}
+function login_fallo($email) {
+    login_intentos_tabla(); $t = time();
+    foreach (login_claves($email) as $c) q('INSERT INTO login_intentos (clave, t) VALUES (?, ?)', [$c, $t]);
+    if (random_int(1, 20) === 1) q('DELETE FROM login_intentos WHERE t < ?', [$t - 3600]);
+    usleep(random_int(300000, 700000)); // cada fallo demora: frena los intentos en serie
+}
+function login_exito($email) { login_intentos_tabla(); q('DELETE FROM login_intentos WHERE clave = ?', [login_claves($email)['ei']]); }
+
+// Devuelve false (datos incorrectos), 'bloqueado' (demasiados intentos), 'totp' (falta el código de 2 pasos) o true (sesión iniciada).
 function attempt_login($email, $pass) {
-    $u = row('SELECT * FROM usuarios WHERE LOWER(email) = LOWER(?) AND activo = 1', [$email]);
+    $email = is_string($email) ? mb_substr(trim($email), 0, 190) : ''; $pass = is_string($pass) ? $pass : '';
+    if (login_bloqueado($email)) return 'bloqueado';
+    $u = $email !== '' ? row('SELECT * FROM usuarios WHERE LOWER(email) = LOWER(?) AND activo = 1', [$email]) : null;
+    // Sin usuario se verifica igual contra un hash de relleno: el tiempo de respuesta no revela qué correos existen.
+    $ok = password_verify($pass, $u['pass_hash'] ?? '$2y$10$C2nJybbjz83FzqbVY8BwnuaaPrGzDkeGMELLiaMJLIOjG2mHyIWbu');
     // Ingreso fallido: queda el correo intentado (nunca la clave).
-    if (!$u || !password_verify($pass, $u['pass_hash'])) { audit('login_fallido', 'usuarios', $u['id'] ?? null, 'e-mail tentado: ' . mb_substr((string) $email, 0, 150)); return false; }
+    if (!$u || !$ok) { login_fallo($email); audit('login_fallido', 'usuarios', $u['id'] ?? null, 'e-mail tentado: ' . mb_substr($email, 0, 150)); return false; }
+    login_exito($email);
+    if (password_needs_rehash($u['pass_hash'], PASSWORD_DEFAULT)) update('usuarios', ['pass_hash' => password_hash($pass, PASSWORD_DEFAULT)], $u['id']);
+    $_SESSION['login_email'] = $email;
     if (!empty($u['totp_activo']) && $u['totp_secret']) { $_SESSION['totp_uid'] = $u['id']; $_SESSION['totp_t'] = time(); return 'totp'; }
     login_as($u['id']);
     return true;
 }
 function login_as($uid, $mfa = false) {
     session_regenerate_id(true);
-    unset($_SESSION['totp_uid'], $_SESSION['totp_t']);
+    unset($_SESSION['totp_uid'], $_SESSION['totp_t'], $_SESSION['login_email']);
     $_SESSION['uid'] = $uid; $_SESSION['mfa'] = (bool) $mfa; $_SESSION['logia'] = logia_actual(); unset($_SESSION['logia_ingreso'], $_SESSION['logias_disp']);
     if (function_exists('logia_recordar')) logia_recordar(logia_actual());
     update('usuarios', ['ultimo_login' => now()], $uid);
@@ -190,3 +236,7 @@ function seed_permisos($tipo = null) {
         foreach (TES_PERMISOS_CARGO as $c => $mods) if (isset($cid[$c])) foreach ($mods as $m) insert('permisos', ['modulo' => $m, 'tipo' => 'cargo', 'ref_id' => $cid[$c], 'ver' => 1, 'editar' => 0]);
     }
 }
+
+// Histórico Maçônico: lo ve quien tiene el permiso, y cada Hermano el suyo. Sin acceso, los listados muestran el nombre sin enlace.
+function hoja_link_ok($hid) { return can('hermanos/hoja-de-vida') || ((int) $hid && (int) $hid === (int) (user()['hermano_id'] ?? 0)); }
+function hoja_url($hid) { return hoja_link_ok($hid) ? 'hermanos/hoja-de-vida?id=' . (int) $hid : ''; }

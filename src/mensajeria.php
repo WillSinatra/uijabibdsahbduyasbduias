@@ -243,7 +243,7 @@ function mensajeria_privada($oid, $uid) {
     q('UPDATE mensajes SET leido = 1 WHERE para_id = ? AND de_id = ? AND leido = 0 AND conversacion_id IS NULL', [$uid, $oid]);
     $msgs = rows('SELECT * FROM mensajes WHERE conversacion_id IS NULL AND ((de_id = ? AND para_id = ? AND borrado_de = 0) OR (de_id = ? AND para_id = ? AND borrado_para = 0)) ORDER BY fecha, id', [$uid, $oid, $oid, $uid]);
     $log = chat_log($msgs, $uid) ?: '<p class="muted small chat-hint">Ainda não há mensagens. Escreva a primeira.</p>';
-    $del = '<form method="post" onsubmit="return confirm(\'Excluir esta conversa? Ela é excluída apenas para você.\')">' . csrf_field() . '<input type="hidden" name="accion" value="borrar"><input type="hidden" name="con" value="' . $oid . '"><button class="icon-btn sm" title="Excluir conversa">' . icon('trash') . '</button></form>';
+    $del = '<form method="post" data-confirm="Excluir esta conversa? Ela é excluída apenas para você.">' . csrf_field() . '<input type="hidden" name="accion" value="borrar"><input type="hidden" name="con" value="' . $oid . '"><button class="icon-btn sm" title="Excluir conversa">' . icon('trash') . '</button></form>';
     $form = $o['activo'] ? chat_form('<input type="hidden" name="con" value="' . $oid . '">', 'Escreva uma mensagem…') : '<p class="muted small chat-ro">Este usuário está desativado: não pode receber mensagens.</p>';
     render('page', ['title' => msg_nombre($o), 'html' => '<div class="chat"><div class="chat-head">' . msg_av($o) . '<div><strong>' . e(msg_nombre($o)) . '</strong><small class="muted">Conversa privada</small></div><div class="spacer"></div>' . $del . '</div>'
         . '<div class="chat-log" data-scroll-end>' . $log . '</div>' . $form . '</div>', 'actions' => '<a class="btn ghost" href="' . e(url('mensajeria')) . '">' . icon('chevron-l') . 'Mensageria</a>', 'crumb_trail' => [['mensajeria', 'Mensageria']]]);
@@ -264,7 +264,7 @@ function mensajeria_grupo($gid, $uid) {
     $li = '';
     foreach ($miembros as $m) {
         $rol = $m['rol'] === 'admin' ? ($bc ? 'Envia' : 'Administra') : ($bc ? 'Recebe' : 'Membro');
-        $rm = $adm && !$bc && (int) $m['usuario_id'] !== $uid ? '<form method="post" onsubmit="return confirm(\'Remover este membro do grupo?\')">' . csrf_field() . $hf . '<input type="hidden" name="accion" value="quitar"><input type="hidden" name="usuario" value="' . (int) $m['usuario_id'] . '"><button class="icon-btn sm" title="Remover do grupo">' . icon('x') . '</button></form>' : '';
+        $rm = $adm && !$bc && (int) $m['usuario_id'] !== $uid ? '<form method="post" data-confirm="Remover este membro do grupo?">' . csrf_field() . $hf . '<input type="hidden" name="accion" value="quitar"><input type="hidden" name="usuario" value="' . (int) $m['usuario_id'] . '"><button class="icon-btn sm" title="Remover do grupo">' . icon('x') . '</button></form>' : '';
         $li .= '<li><span>' . e(msg_nombre($m)) . ((int) $m['usuario_id'] === $uid ? ' <small class="muted">(você)</small>' : '') . '</span><span class="mem-r"><small class="muted">' . $rol . '</small>' . $rm . '</span></li>';
     }
     $agregar = '';
@@ -284,9 +284,9 @@ function mensajeria_grupo($gid, $uid) {
             $suc = '<label class="lbl" for="g-suc">Ao sair, administra o grupo</label><select id="g-suc" name="sucesor">' . $opts . '</select>';
         }
     }
-    $salir = '<form method="post" class="mem-salir" onsubmit="return confirm(\'' . ($bc ? 'Ocultar esta difusão?' : 'Sair do grupo? Você deixará de ver suas mensagens.') . '\')">' . csrf_field() . $hf . $suc . '<input type="hidden" name="accion" value="salir"><button class="btn ghost danger-outline">' . icon($bc ? 'eye-off' : 'logout') . ($bc ? 'Ocultar difusão' : 'Sair do grupo') . '</button></form>';
-    $dlg = '<dialog class="dlg" id="dlg-miembros"><div class="dlg-title"><h3>' . ($bc ? 'Destinatários' : 'Membros') . ' (' . count($miembros) . ')</h3><button type="button" class="icon-btn sm" onclick="this.closest(\'dialog\').close()" aria-label="Fechar">' . icon('x') . '</button></div>'
-        . $ren . '<ul class="mem-list">' . $li . '</ul>' . $agregar . '<div class="dlg-actions">' . $salir . '<button type="button" class="btn ghost" onclick="this.closest(\'dialog\').close()">Fechar</button></div></dialog>';
+    $salir = '<form method="post" class="mem-salir" data-confirm="' . ($bc ? 'Ocultar esta difusão?' : 'Sair do grupo? Você deixará de ver suas mensagens.') . '">' . csrf_field() . $hf . $suc . '<input type="hidden" name="accion" value="salir"><button class="btn ghost danger-outline">' . icon($bc ? 'eye-off' : 'logout') . ($bc ? 'Ocultar difusão' : 'Sair do grupo') . '</button></form>';
+    $dlg = '<dialog class="dlg" id="dlg-miembros"><div class="dlg-title"><h3>' . ($bc ? 'Destinatários' : 'Membros') . ' (' . count($miembros) . ')</h3><button type="button" class="icon-btn sm" data-cerrar-dialog aria-label="Fechar">' . icon('x') . '</button></div>'
+        . $ren . '<ul class="mem-list">' . $li . '</ul>' . $agregar . '<div class="dlg-actions">' . $salir . '<button type="button" class="btn ghost" data-cerrar-dialog>Fechar</button></div></dialog>';
     $form = conv_puede_escribir($c) ? chat_form($hf, $bc ? 'Escreva uma mensagem para todos os destinatários…' : 'Escreva uma mensagem para o grupo…')
         : '<p class="muted small chat-ro">' . icon('lock') . 'É uma difusão: apenas quem a envia pode escrever. Se quiser responder, escreva no privado.</p>';
     render('page', ['title' => $c['nombre'], 'html' => '<div class="chat"><div class="chat-head">' . conv_av($c['tipo']) . '<div><strong>' . e($c['nombre']) . '</strong><small class="muted">' . e($sub) . '</small></div><div class="spacer"></div>'

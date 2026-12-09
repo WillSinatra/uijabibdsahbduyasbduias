@@ -3,3 +3,19 @@ RewriteEngine On
 RewriteRule ^uploads/ index.php [QSA,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [QSA,L]
+
+# Sin listado de carpetas.
+Options -Indexes
+
+# Archivos ocultos, copias de respaldo y similares: nunca se entregan.
+<FilesMatch "^\.|\.(sqlite|bak|old|orig|swp|ini|log|sh|sql|md|lock|dist)$|~$">
+    Require all denied
+</FilesMatch>
+
+# Cabeceras de seguridad también para los archivos estáticos (CSS, JS, imágenes); las páginas las envía index.php.
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "same-origin"
+    Header always unset X-Powered-By
+</IfModule>

@@ -31,8 +31,16 @@ $path = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
 if (BASE_URL && str_starts_with('/' . $path, BASE_URL)) $path = trim(substr('/' . $path, strlen(BASE_URL)), '/');
 $path = preg_replace('#^index\.php/?#', '', $path);
 
+// Cabeceras de seguridad (CSP, anti-clickjacking, HSTS...) en todas las respuestas.
+cabeceras_seguridad();
+// Sólo los métodos que usa la aplicación.
+if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD', 'POST'], true)) { http_response_code(405); header('Allow: GET, HEAD, POST'); exit; }
+
 // La Logia del pedido sale de la sesión (o, en el ingreso, de la elegida): se fija antes de abrir la base.
 start_session();
+// Todo envío POST lleva el token CSRF de la sesión (salvo el webhook de Telegram, que se autentica con su propio secreto).
+// Cada pantalla ya lo verifica; esto es una segunda barrera por si alguna lo omitiera.
+if (is_post() && $path !== 'telegram/webhook') csrf_check();
 logia_actual(logia_del_pedido($path));
 // El webhook y el logo no instalan una Logia que todavía no tiene base.
 if (in_array($path, ['telegram/webhook', 'logo'], true) && !installed()) { http_response_code($path === 'logo' ? 404 : 403); exit; }

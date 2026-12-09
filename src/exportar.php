@@ -136,7 +136,7 @@ function p_import_plantilla($path, $def, $fmt) {
     }
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $name . '.csv"');
-    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, $head, ';'); fputcsv($o, $ej, ';');
+    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); fputcsv($o, $head, ';', '"', ''); fputcsv($o, $ej, ';', '"', '');
     exit;
 }
 
