@@ -904,9 +904,8 @@ function p_permisos_tesoro($tipo, array $refs, $edit) {
 /* ================= NOVEDADES Y ACERCA DE ================= */
 const APP_VERSION = '1.9.0';
 function novedades() {
-    $hoy = today(); $ini = substr((string) val('SELECT MIN(fecha) FROM auditoria'), 0, 10) ?: $hoy;
     return [
-        ['1.9.0', $hoy, [
+        ['1.9.0', '2026-12-01', [
             ['Novo', 'Águia Bicéfala: o assistente da barra superior. Mostra a ajuda da tela em que você está, busca no Guia de uso e responde consultas sobre seu saldo, suas mensalidades, seu último pagamento, sua presença, as próximas sessões e eventos, os aniversários do mês e seus chamados, sempre com suas permissões.', 'general/aguila-bicefala'],
             ['Novo', 'Ao tocar a águia aparece a coroa imperial sobre as duas cabeças, a águia desce voando e o painel se abre a partir dela. Minimizada, a águia espera em um canto e olha para o ponteiro; ao fechar, volta para a barra. Com «reduzir movimento» ativado no dispositivo, tudo aparece direto.', 'general/aguila-bicefala'],
             ['Novo', 'O painel da Águia se minimiza em um botão no canto e mantém a conversa enquanto você navega. No celular ocupa a tela e se ajusta ao teclado.', 'general/aguila-bicefala'],
@@ -915,7 +914,7 @@ function novedades() {
             ['Novo', 'Configuração → Águia Bicéfala: complemento da apresentação e a conversa com IA (desativada por padrão) com cota mensal e limites por minuto. Ainda não há um provedor de IA escolhido.', 'sistema/configuracion'],
             ['Melhoria', 'O Guia de uso tem um tema para Início.', 'general/inicio'],
         ]],
-        ['1.8.0', $hoy, [
+        ['1.8.0', '2026-11-03', [
             ['Segurança', 'Todos os arquivos (fotos de perfil, comprovantes, fotos da galeria, atas, documentos e o logo) são salvos fora da pasta pública e só são abertos com sessão e com permissão para ver a seção e o grau do registro. Os links antigos para /uploads levam ao novo endereço para quem tem sessão. Ao atualizar, os arquivos anteriores são movidos automaticamente.', 'general/archivos'],
             ['Melhoria', 'Os arquivos novos são salvos com um nome interno único (seção, data e código); ao baixá-los mantêm o nome com que foram enviados.', 'general/archivos'],
             ['Novo', 'Se um formulário volta com um erro, o arquivo que você escolheu fica pronto para salvar: não é preciso escolhê-lo de novo.', 'general/archivos'],
@@ -938,7 +937,7 @@ function novedades() {
             ['Melhoria', 'Tarefas agendadas a cada 5 minutos (php bin/tareas.php), sem rodar duas vezes ao mesmo tempo; cada tarefa deixa seu resultado no Registro técnico.', 'sistema/registros'],
             ['Melhoria', 'Sobre cita a fonte dos dados de províncias, departamentos e localidades (datos.gob.ar, CC-BY 4.0).', 'sistema/configuracion'],
         ]],
-        ['1.7.0', $hoy, [
+        ['1.7.0', '2026-10-06', [
             ['Novo', 'O sino se atualiza sem recarregar a página: o número conta os avisos novos e se apaga ao abri-lo; os avisos podem ser removidos do painel um por um. Ao voltar para a aba, o número se atualiza sozinho.', 'sistema/notificaciones'],
             ['Novo', 'Cada seção tem sua página de avisos (Configuração → Notificações): inclusões, alterações e exclusões, seus eventos próprios (convocação, resposta de presença, pagamento registrado, sindicância, difusão, chamados) e os canais: sino, Telegram e e-mail.', 'sistema/notificaciones'],
             ['Novo', 'Modelos de e-mail editáveis para os e-mails automáticos (convocação, lembrete de mensalidade, pagamento registrado, aniversário, aviso do sistema e avisos de segurança), com variáveis como {nombre} e {fecha}, pré-visualização e envio de teste.', 'sistema/avisos-correo'],
@@ -954,7 +953,7 @@ function novedades() {
             ['Segurança', 'As fotos de perfil novas são salvas fora da pasta pública e só são vistas com sessão iniciada.', 'cuenta/mi-perfil'],
             ['Correção', '«Marcar todas como lidas» não afeta mais avisos de outros usuários.', 'sistema/notificaciones'],
         ]],
-        ['1.6.0', $hoy, [
+        ['1.6.0', '2026-09-08', [
             ['Novo', 'Ficha de cada Irmão em uma página somente leitura, separada da edição, com abas para dados complementares, documentação, assinatura, histórico maçônico e conta corrente. Mostra o processo de origem (iniciação, filiação ou regularização) com link para o processo.', 'hermanos/ficha'],
             ['Novo', 'Dados complementares do Irmão: família, estudos e trabalho, saúde e contato de emergência. Cada Irmão pode preencher os seus.', 'hermanos/complementarios'],
             ['Novo', 'Documentação de cada Irmão (RG, certidões, diplomas): os arquivos são salvos fora da pasta pública e só são vistos com permissão; cada consulta fica na Auditoria.', 'hermanos/documentacion'],
@@ -971,7 +970,7 @@ function novedades() {
             ['Melhoria', 'A edição das informações da Loja fica em uma página separada da visualização.', 'logia/informacion'],
             ['Novo', 'A Galeria se organiza em álbuns: cada álbum tem capa, descrição e suas fotos, que são enviadas várias de uma vez assim que o álbum é criado e vistas em um visualizador com setas. As imagens anteriores ficaram como álbuns de uma foto e podem ser agrupadas por data ou evento (com opção de desfazer).', 'logia/galeria'],
         ]],
-        ['1.5.0', $hoy, [
+        ['1.5.0', '2026-08-11', [
             ['Novo', 'Confirmação de presença nas sessões: cada Irmão convocado responde Vou, Não vou ou Talvez, com um comentário, e pode alterá-la até o dia da sessão. A Secretaria recebe um aviso com cada resposta.', 'tenidas/confirmar-asistencia'],
             ['Novo', 'Cada convocação tem sua página com os contadores e a lista de respostas, e o botão «Atualizar convocados» para incluir ou remover Irmãos após alterações no cadastro sem perder as respostas.', 'tenidas/confirmar-asistencia'],
             ['Novo', 'Resumo de presença de cada sessão em PDF: convocados, respostas, presentes, justificados e ausentes.', 'tenidas/confirmar-asistencia'],
@@ -981,7 +980,7 @@ function novedades() {
             ['Melhoria', 'Alterar o e-mail de acesso (Meu perfil → E-mail de segurança) agora exige confirmação com um link enviado ao novo e-mail, que expira em 24 horas. O e-mail anterior recebe um aviso ao ser pedida a alteração e outro ao ser confirmada. O e-mail de contato da ficha do cadastro não muda.', 'cuenta/correo-de-seguridad'],
             ['Melhoria', 'O painel de Mensageria da barra superior mostra as últimas conversas, incluindo grupos e difusões, com suas mensagens não lidas.', 'cuenta/mensajeria'],
         ]],
-        ['1.4.0', $hoy, [
+        ['1.4.0', '2026-07-14', [
             ['Novo', 'Meu perfil com abas: dados de contato e endereço, senha com requisitos visíveis, autenticação de dois fatores, Telegram, e-mail de acesso e Lojas.', 'cuenta/mi-perfil'],
             ['Novo', 'Autenticação de dois fatores com qualquer aplicativo de códigos (Google Authenticator, Microsoft Authenticator, Authy).', 'cuenta/seguridad'],
             ['Novo', 'Central de ajuda com chamados, referência, categorias e conversa com a equipe.', 'sistema/mesa-de-ayuda'],
@@ -993,14 +992,14 @@ function novedades() {
             ['Melhoria', 'Permissões por grau e por cargo, seção por seção, e botão para voltar aos valores padrão.', 'sistema/permisos'],
             ['Melhoria', 'Admissões com sindicâncias e votações; Filiações com ficha completa e incorporação ao cadastro.', 'secretaria/admisiones'],
         ]],
-        ['1.3.0', $hoy, [
+        ['1.3.0', '2026-06-16', [
             ['Novo', 'Calendário com visualização mensal e de lista, fontes com cor (graus, aniversários, iniciações, Oriente Eterno, efemérides) e eventos de vários dias.', 'logia/calendario'],
             ['Novo', 'Fatos relevantes com lembrete anual e arquivo anexo; Galeria em grade.', 'logia/hechos-relevantes'],
             ['Melhoria', 'Todas as listagens: busca, filtros, ordenação por coluna, importação e exportação para CSV ou PDF.', null],
         ]],
-        ['1.2.0', $hoy, [['Novo', 'Quadro de Obreiros com grau, cargo, contato, filtros, informações da Loja e exportação.', 'hermanos/cuadro-logico']]],
-        ['1.1.0', $hoy, [['Melhoria', 'Novo design escuro, menu lateral recolhível e Início com indicadores, aniversários e próximos eventos.', null]]],
-        ['1.0.0', $ini, [['Novo', 'Primeira versão: Loja, Irmãos, Sessões, Biblioteca, Tesouraria, Hospitalaria, Secretaria e Sistema, com permissões por grau e por cargo.', null]]],
+        ['1.2.0', '2026-05-19', [['Novo', 'Quadro de Obreiros com grau, cargo, contato, filtros, informações da Loja e exportação.', 'hermanos/cuadro-logico']]],
+        ['1.1.0', '2026-04-28', [['Melhoria', 'Novo design escuro, menu lateral recolhível e Início com indicadores, aniversários e próximos eventos.', null]]],
+        ['1.0.0', '2026-04-07', [['Novo', 'Primeira versão: Loja, Irmãos, Sessões, Biblioteca, Tesouraria, Hospitalaria, Secretaria e Sistema, com permissões por grau e por cargo.', null]]],
     ];
 }
 function p_novedades() {
