@@ -626,7 +626,7 @@ function setting_set($k, $v) {
 /* ---------- Helpers de vista ---------- */
 function e($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 function url($p = '') { return BASE_URL . '/' . ltrim($p, '/'); }
-function asset($p) { return url('assets/' . $p); }
+function asset($p) { $f = __DIR__ . '/../public/assets/' . $p; return url('assets/' . $p) . (is_file($f) ? '?v=' . filemtime($f) : ''); }
 function upload_url($f) { return $f ? BASE_URL . cfg('upload_url') . '/' . rawurlencode($f) : ''; }
 // Archivos de un campo 'file' con 'privado' => subcarpeta: se guardan como «p:nombre» fuera de public/ y se sirven por la ruta 'ver_url' del registro
 // (que controla el permiso). Los que no tienen el prefijo son los anteriores, todavía en /uploads.

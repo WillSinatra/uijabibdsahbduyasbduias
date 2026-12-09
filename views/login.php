@@ -9,8 +9,10 @@
     </div>
     <?php if (!empty($totp)): ?>
     <h1>Verificação em duas etapas</h1>
+    <p class="login-sub">Falta só um passo para entrar.</p>
     <?php else: ?>
     <h1>Entrar</h1>
+    <p class="login-sub">Acesse com seu e-mail e sua senha.</p>
     <?php endif; ?>
     <?php foreach (take_flashes() as [$t, $m]): ?><div class="flash <?= e($t) ?>"><?= e($m) ?></div><?php endforeach; ?>
     <?= csrf_field() ?>
